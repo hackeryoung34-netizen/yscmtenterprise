@@ -586,6 +586,7 @@ module.exports=async function handler(req,res){
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   const route=clean(req.query&&req.query.route,30);
   try{
+    if(route==="student-me")return await require("./_lib/student-me")(req,res);
     if(route==="student-courses"||route==="student-certificate-verify")return await studentPortalPublicRoute(req,res,route);
     if(route==="admin-operations")return await adminOperations(req,res);
     if(route==="admin-products")return await adminProducts(req,res);
