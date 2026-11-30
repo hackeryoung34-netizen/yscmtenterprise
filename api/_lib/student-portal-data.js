@@ -58,7 +58,8 @@ async function adminBootstrap(req, res) {
   const name = String(req.body?.name || "").trim().slice(0, 120);
   const password = String(req.body?.password || "");
   if (!email || email !== getSuperAdminEmail()) return send(res, 403, { error: "Only the designated Super Admin email can be registered." });
-  const strongPassword = password.length >= 12 && password.length <= 100 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);\n  if (!name || !strongPassword) return send(res, 400, { error: "Enter your name and a 12–100 character password containing uppercase, lowercase, a number and a special character." });
+  const strongPassword = password.length >= 12 && password.length <= 100 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
+  if (!name || !strongPassword) return send(res, 400, { error: "Enter your name and a 12–100 character password containing uppercase, lowercase, a number and a special character." });
   const db = getAuthPool();
   const existing = await db.query("select id from public.\"user\" where lower(email) = $1 limit 1", [email]);
   let userId = existing.rows[0]?.id;
