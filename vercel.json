@@ -21,6 +21,10 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/student-portal/auth/:path*",
+      "destination": "/api/student-portal/auth-handler?__authPath=:path*"
+    },
+    {
       "source": "/portal/admin",
       "destination": "/portal/admin/index.html"
     },
