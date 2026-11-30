@@ -588,6 +588,8 @@ module.exports=async function handler(req,res){
   try{
     if(route==="student-me")return await require("./_lib/student-me")(req,res);
     if(route==="student-my-courses")return await require("./_lib/student-my-courses")(req,res);
+    if(route==="student-progress")return await require("./_lib/student-progress")(req,res);
+    if(route==="student-certificates")return await require("./_lib/student-certificates")(req,res);
     if(route==="student-courses"||route==="student-certificate-verify")return await studentPortalPublicRoute(req,res,route);
     if(route==="admin-operations")return await adminOperations(req,res);
     if(route==="admin-products")return await adminProducts(req,res);
