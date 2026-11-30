@@ -1,5 +1,4 @@
 const { Pool } = require("pg");
-const { betterAuth } = require("better-auth");
 
 let pool;
 let instance;
@@ -20,6 +19,7 @@ function getSuperAdminEmail() {
 async function getAuth() {
   if (!instancePromise) {
     instancePromise = (async () => {
+      const { betterAuth } = await import("better-auth");
       const { createAuthMiddleware, APIError } = await import("better-auth/api");
       const baseURL = process.env.BETTER_AUTH_URL;
       const secret = process.env.BETTER_AUTH_SECRET;
