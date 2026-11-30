@@ -100,7 +100,7 @@ const revenueSource = fs.existsSync(revenueApiPath) ? fs.readFileSync(revenueApi
 const studentAuthPath = path.join(root, "api", "_lib", "student-auth.js");
 const studentAuthSource = fs.existsSync(studentAuthPath) ? fs.readFileSync(studentAuthPath, "utf8") : "";
 const authGuards = [
-  ["Student auth dispatch runs before body parsing", revenueSource.indexOf('if(earlyRoute==="student-auth")') >= 0 && revenueSource.indexOf('if(earlyRoute==="student-auth")') < revenueSource.indexOf("readRawRequestBody(req)")],
+  ["Student auth dispatch runs before body parsing", (() => { const start = revenueSource.indexOf("module.exports=async function handler(req,res){"); const auth = revenueSource.indexOf('if(earlyRoute==="student-auth")', start); const body = revenueSource.indexOf("await readRawRequestBody(req)", start); return start >= 0 && auth > start && body > auth; })()],
   ["Better Auth uses the dedicated Student Portal Neon database", studentAuthSource.includes("YSCMT_STUDENT_PORTAL_DATABASE_URL")],
   ["Better Auth requires a server secret", studentAuthSource.includes("BETTER_AUTH_SECRET") && studentAuthSource.includes("secret.length < 32")],
   ["Better Auth requires canonical HTTPS", studentAuthSource.includes('!baseURL.startsWith("https://")')],
