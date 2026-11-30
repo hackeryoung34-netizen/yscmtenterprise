@@ -44,6 +44,12 @@ Hatchable passwords and browser sessions cannot safely be copied from the availa
 - Rate-limit sign-in, activation, password-reset and sensitive account actions; write security audit events.
 - Never expose password hashes, session tokens, activation tokens, database URLs or provider secrets in responses or logs.
 
+## Authentication schema foundation added to the migration branch
+
+A reviewed SQL foundation is now present at `migrations/024_student_portal_auth_foundation.sql`. It defines the Better Auth-compatible PostgreSQL user/session/account/verification tables, a unique auth-user ↔ legacy-user mapping, hashed single-use account-claim tokens, and server-side Student/Teacher/Admin role assignments. It preserves `public.users.id` and does not pre-seed or grant an administrator role.
+
+**Important:** this SQL file is committed to the migration branch but has **not** been applied to Neon. No authentication credentials, sessions, account links, activation tokens or roles have been created. Apply it only after the Better Auth configuration and adapter version are pinned and the generated schema is checked against the installed library version.
+
 ## Implementation gates
 
 Before enabling authenticated student routes:
