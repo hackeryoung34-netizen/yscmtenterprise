@@ -553,7 +553,7 @@ module.exports=async function handler(req,res){
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   const route=clean(req.query&&req.query.route,30);
   try{
-    if(route==="student-me"||route==="student-my-courses"||route==="student-progress"||route==="student-certificates"||route==="student-admin-bootstrap"||route==="student-admin-dashboard")return await studentPortalData.handle(route,req,res);
+    if(route==="student-me"||route==="student-my-courses"||route==="student-progress"||route==="student-certificates"||route==="student-courses"||route==="student-admin-bootstrap"||route==="student-admin-dashboard")return await studentPortalData.handle(route,req,res);
     if(route==="admin-operations")return await adminOperations(req,res);
     if(route==="admin-products")return await adminProducts(req,res);
     if(route==="admin-site-content")return await adminSiteContent(req,res);
