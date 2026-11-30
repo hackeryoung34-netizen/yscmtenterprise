@@ -550,8 +550,25 @@ async function health(req,res){
   return send(res,result.ok?200:503,result);
 }
 module.exports=async function handler(req,res){
-  try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   const route=clean(req.query&&req.query.route,30);
+  if(route==="student-auth"){
+    try{
+      const authPath=String(req.query&&req.query.authPath||"").split("/").filter(Boolean);
+      if(!authPath.length||authPath.some(part=>part==="."||part===".."))return send(res,400,{error:"Invalid authentication route."});
+      const incoming=new URL(req.url||"/","http://localhost");
+      incoming.searchParams.delete("route");
+      incoming.searchParams.delete("authPath");
+      req.url="/api/student-portal/auth/"+authPath.map(part=>encodeURIComponent(part)).join("/")+incoming.search;
+      const [{toNodeHandler},{getAuth}]=await Promise.all([import("better-auth/node"),import("../lib/student-portal-auth.mjs")]);
+      const auth=await getAuth();
+      return await toNodeHandler(auth)(req,res);
+    }catch(error){
+      console.error("[YSCMT Student Portal auth]",error);
+      if(!res.headersSent)return send(res,503,{error:"Administrator authentication service is temporarily unavailable."});
+      return;
+    }
+  }
+  try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   try{
     if(route==="student-me"||route==="student-my-courses"||route==="student-progress"||route==="student-certificates"||route==="student-courses"||route==="student-admin-bootstrap"||route==="student-admin-dashboard")return await studentPortalData.handle(route,req,res);
     if(route==="admin-operations")return await adminOperations(req,res);
