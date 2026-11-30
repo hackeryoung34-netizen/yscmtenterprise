@@ -44,18 +44,24 @@ Hatchable passwords and browser sessions cannot safely be copied from the availa
 - Rate-limit sign-in, activation, password-reset and sensitive account actions; write security audit events.
 - Never expose password hashes, session tokens, activation tokens, database URLs or provider secrets in responses or logs.
 
-## Authentication schema foundation added to the migration branch
+## Better Auth runtime added to the migration branch
 
-A reviewed SQL foundation is now present at `migrations/024_student_portal_auth_foundation.sql`. It defines the Better Auth-compatible PostgreSQL user/session/account/verification tables, a unique auth-user ↔ legacy-user mapping, hashed single-use account-claim tokens, and server-side Student/Teacher/Admin role assignments. It preserves `public.users.id` and does not pre-seed or grant an administrator role.
+The migration branch now pins `better-auth` to `1.7.29` and adds the `pg` driver. `api/_lib/student-auth.js` configures Better Auth against `YSCMT_STUDENT_PORTAL_DATABASE_URL`, uses the canonical `BETTER_AUTH_URL`, requires a 32-character `BETTER_AUTH_SECRET`, enables secure cookies, and exposes the handler through the existing shared Vercel function at `/api/student-portal/auth/*`. The route is dispatched before request-body parsing so Better Auth can read its own request stream.
 
-**Important:** this SQL file is committed to the migration branch but has **not** been applied to Neon. No authentication credentials, sessions, account links, activation tokens or roles have been created. Apply it only after the Better Auth configuration and adapter version are pinned and the generated schema is checked against the installed library version.
+Public self-registration is deliberately disabled (`disableSignUp: true`). This prevents arbitrary visitors from creating student accounts before the verified legacy-account claim process and role assignment are ready. The runtime supports the Better Auth email/password sign-in and session endpoints once its schema and environment are configured, but no student can sign in until an approved identity and password credential exist.
+
+The SQL foundation remains at `migrations/024_student_portal_auth_foundation.sql`. It defines Better Auth-style PostgreSQL user/session/account/verification tables, a unique auth-user ↔ legacy-user mapping, hashed single-use account-claim tokens, and server-side Student/Teacher/Admin role assignments. It preserves `public.users.id` and does not pre-seed or grant an administrator role.
+
+**Important:** the SQL file has **not** been applied to Neon, and the Better Auth runtime has not yet been deployed or tested. Before applying the schema, generate the schema using the pinned Better Auth CLI version (`npx auth@1.7.29 generate` for review, or use its documented migration flow for the built-in adapter) and reconcile any differences with the custom identity/claim/role tables. Do not blindly apply both generated SQL and the existing foundation. No authentication credentials, sessions, account links, activation tokens or roles have been created.
 
 ## Implementation gates
 
 Before enabling authenticated student routes:
 
-- Add Neon migrations for auth users, identity mappings, sessions, activation/reset tokens, role assignments and relevant indexes/constraints.
-- Integrate the selected maintained Node.js auth library with the Student Portal Neon database.
+- Configure encrypted Vercel Production environment variables: `YSCMT_STUDENT_PORTAL_DATABASE_URL`, `BETTER_AUTH_SECRET` (random, at least 32 characters), and `BETTER_AUTH_URL=https://yscmtenterprise.ng`.
+- Generate and review the exact Better Auth 1.7.29 PostgreSQL schema, then add the custom identity mapping, account-claim and role tables in a versioned Neon migration.
+- Apply the reviewed migration to the dedicated Student Portal Neon database using a least-privilege migration role.
+- Run a deploy/build and verify `GET /api/student-portal/auth/ok` returns the documented healthy response; then test sign-in, session retrieval, sign-out, cookie flags and expiry.
 - Implement account activation, sign-in, sign-out, session expiry/revocation and password recovery.
 - Configure a verified email delivery provider or retain the controlled admin-issued, manually delivered activation-link fallback.
 - Verify all five legacy accounts can be claimed without changing their legacy IDs.
@@ -64,6 +70,6 @@ Before enabling authenticated student routes:
 
 ## Current status
 
-The Neon data copy and table-level row-count comparison are complete. The Vercel-native public course and certificate-read routes use Neon. The authentication system and protected runtime routes are not yet implemented or production-verified. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
+The Neon data copy and table-level row-count comparison are complete. The Vercel-native public course and certificate-read routes use Neon. The Better Auth server runtime and Vercel rewrite are now committed on the migration branch, but database schema generation/application, Vercel environment configuration, deployment, account provisioning and protected student/teacher/admin API authorization are not yet complete or production-verified. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
 
 Keep Hatchable online as the rollback source until the Neon-backed replacement has passed the complete acceptance process and the user approves the cutover.
