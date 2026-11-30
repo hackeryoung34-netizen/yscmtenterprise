@@ -7,7 +7,6 @@ const adminSiteContent = require("./_lib/admin-site-content");
 const adminSystemSettings = require("./_lib/admin-system-settings");
 const enterpriseModules = require("./_lib/enterprise-modules");
 const billing = require("./_lib/billing");
-const studentPortalData = require("./_lib/student-portal-data");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -551,26 +550,8 @@ async function health(req,res){
 }
 module.exports=async function handler(req,res){
   const route=clean(req.query&&req.query.route,30);
-  if(route==="student-auth"){
-    try{
-      const authPath=String(req.query&&req.query.authPath||"").split("/").filter(Boolean);
-      if(!authPath.length||authPath.some(part=>part==="."||part===".."))return send(res,400,{error:"Invalid authentication route."});
-      const incoming=new URL(req.url||"/","http://localhost");
-      incoming.searchParams.delete("route");
-      incoming.searchParams.delete("authPath");
-      req.url="/api/student-portal/auth/"+authPath.map(part=>encodeURIComponent(part)).join("/")+incoming.search;
-      const [{toNodeHandler},{getAuth}]=await Promise.all([import("better-auth/node"),import("../lib/student-portal-auth.mjs")]);
-      const auth=await getAuth();
-      return await toNodeHandler(auth)(req,res);
-    }catch(error){
-      console.error("[YSCMT Student Portal auth]",error);
-      if(!res.headersSent)return send(res,503,{error:"Administrator authentication service is temporarily unavailable."});
-      return;
-    }
-  }
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   try{
-    if(route==="student-me"||route==="student-my-courses"||route==="student-progress"||route==="student-certificates"||route==="student-courses"||route==="student-admin-bootstrap"||route==="student-admin-dashboard")return await studentPortalData.handle(route,req,res);
     if(route==="admin-operations")return await adminOperations(req,res);
     if(route==="admin-products")return await adminProducts(req,res);
     if(route==="admin-site-content")return await adminSiteContent(req,res);
