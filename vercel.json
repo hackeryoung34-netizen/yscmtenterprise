@@ -22,7 +22,7 @@
   "rewrites": [
     {
       "source": "/api/student-portal/auth/:path*",
-      "destination": "/api/student-portal/auth-handler?__authPath=:path*"
+      "destination": "/api/revenue?route=student-auth&authPath=:path*"
     },
     {
       "source": "/portal/admin",
