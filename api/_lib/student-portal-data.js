@@ -1,5 +1,4 @@
 const { Pool } = require("pg");
-const { fromNodeHeaders } = require("better-auth/node");
 const { getAuth, getAuthPool, getSuperAdminEmail } = require("./student-portal-auth");
 
 let dataPool;
@@ -19,7 +18,9 @@ function send(res, status, payload) {
   return res.end(JSON.stringify(payload));
 }
 async function getUser(req) {
-  const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
+  const auth = await getAuth();
+  const { fromNodeHeaders } = await import("better-auth/node");
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
   return session && session.user ? session.user : null;
 }
 async function requireAdmin(req) {
@@ -53,7 +54,9 @@ async function adminBootstrap(req, res) {
   } else {
     const admins = await db.query("select count(*)::int as total from public.student_portal_roles where role = 'admin' and is_active = true");
     if (Number(admins.rows[0]?.total || 0) > 0) return send(res, 403, { error: "The initial administrator has already been activated." });
-    const created = await getAuth().api.signUpEmail({
+    const auth = await getAuth();
+    const { fromNodeHeaders } = await import("better-auth/node");
+    const created = await auth.api.signUpEmail({
       body: { name, email, password },
       headers: fromNodeHeaders(req.headers)
     });
