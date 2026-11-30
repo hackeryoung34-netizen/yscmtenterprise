@@ -10,7 +10,7 @@ Rebuild the three legacy applications as independent YSCMT products, using the a
 2. YSCMT Connect
 3. AdForge AI
 
-The rebuilt applications must not depend on Hatchable SDKs, Hatchable hosting, or Hatchable runtime services.
+The rebuilt applications must not depend on Hatchable SDKs, Hatchable hosting, or Hatchable runtime services. The user has now confirmed that all Hatchable projects have been deleted; they are not available as rollback or runtime dependencies.
 
 ## Hosting and platform
 
@@ -86,11 +86,11 @@ For each application, verify:
 
 ### Phase 6 — Controlled release
 
-- Deploy to a Vercel Preview deployment first.
+- Deploy to Vercel Preview for verification.
 - Complete the verification checklist and record the results.
 - Promote only after the user explicitly approves the production release.
-- Keep Hatchable projects available as rollback sources until the replacement is live and the user separately approves shutdown.
-- Do not change production DNS or delete legacy data as part of routine rebuild work.
+- Hatchable is deleted and cannot be used for rollback; preserve the independent source archive and Neon data as the migration reference.
+- Do not change production DNS, delete Neon data, or remove existing website features as part of routine rebuild work.
 
 ## Current release status
 
@@ -101,8 +101,8 @@ For each application, verify:
 - AdForge AI runtime rebuild: not yet verified.
 - Complete end-to-end verification across all three apps: not complete.
 - Production environment configuration, domain cutover, and production release: not performed or authorized.
-- Hatchable shutdown: not performed; retain as rollback until replacement acceptance and separate shutdown approval.
+- Hatchable projects: user confirmed all projects deleted; no Hatchable runtime or rollback remains.
 
 ## Definition of done
 
-An application is considered migrated only when its production replacement passes the verification checklist, its intended domain routes work, data ownership and permissions are verified, rollback is available, and the user explicitly approves cutover. Source import, database creation, or a successful build alone is not sufficient.
+An application is considered migrated only when its production replacement passes the verification checklist, its intended domain routes work, data ownership and permissions are verified, an independent rollback/recovery path is available, and the user explicitly approves cutover. Source import, database creation, or a successful build alone is not sufficient.
