@@ -1,5 +1,6 @@
 const { Pool } = require("pg");
-const { getAuth, getAuthPool, getSuperAdminEmail } = require("./student-portal-auth");
+const { getAuthPool } = require("./student-portal-auth");
+function getSuperAdminEmail() { return (process.env.YSCMT_PORTAL_SUPER_ADMIN_EMAIL || "yscmtenterprise@gmail.com").trim().toLowerCase(); }
 
 let dataPool;
 function getDataPool() {
@@ -18,9 +19,15 @@ function send(res, status, payload) {
   return res.end(JSON.stringify(payload));
 }
 async function getUser(req) {
-  const auth = await getAuth();
-  const { fromNodeHeaders } = await import("better-auth/node");
-  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  const baseURL = process.env.BETTER_AUTH_URL;
+  if (!baseURL) throw new Error("Better Auth URL is not configured.");
+  const response = await fetch(baseURL.replace(/\\/$/, "") + "/api/student-portal/auth/get-session", {
+    method: "GET",
+    headers: { cookie: req.headers.cookie || "", origin: baseURL },
+    cache: "no-store"
+  });
+  if (!response.ok) return null;
+  const session = await response.json();
   return session && session.user ? session.user : null;
 }
 async function requireAdmin(req) {
@@ -54,14 +61,17 @@ async function adminBootstrap(req, res) {
   } else {
     const admins = await db.query("select count(*)::int as total from public.student_portal_roles where role = 'admin' and is_active = true");
     if (Number(admins.rows[0]?.total || 0) > 0) return send(res, 403, { error: "The initial administrator has already been activated." });
-    const auth = await getAuth();
-    const { fromNodeHeaders } = await import("better-auth/node");
-    const created = await auth.api.signUpEmail({
-      body: { name, email, password },
-      headers: fromNodeHeaders(req.headers)
+    const baseURL = process.env.BETTER_AUTH_URL;
+    const signup = await fetch(baseURL.replace(/\\/$/, "") + "/api/student-portal/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: baseURL },
+      body: JSON.stringify({ name, email, password })
     });
-    userId = created?.user?.id;
-    if (!userId) return send(res, 400, { error: "Account registration could not be completed. Please try signing in or contact support." });
+    const created = await signup.json().catch(() => ({}));
+    if (!signup.ok || !created.user?.id) return send(res, signup.status || 400, { error: created.message || created.error?.message || "Account registration could not be completed." });
+    userId = created.user.id;
+    const cookies = typeof signup.headers.getSetCookie === "function" ? signup.headers.getSetCookie() : [];
+    if (cookies.length) res.setHeader("Set-Cookie", cookies);
   }
   await db.query(
     "insert into public.student_portal_roles (auth_user_id, role, is_active) values ($1, 'admin', true) on conflict (auth_user_id) do update set role = 'admin', is_active = true, updated_at = now()",
