@@ -1,6 +1,6 @@
 # React Portal API and authentication readiness audit
 
-Updated: 2026-11-27
+Updated: 2026-11-30
 
 ## Scope
 
@@ -17,13 +17,13 @@ Read-only review of the linked `hackeryoung34-netizen/yscmt-react` source used b
 
 1. The API client defaults to `http://127.0.0.1:8000/api/` whenever `VITE_API_URL` is not configured. That is a developer-machine address, not a public production API. Production requests will fail if the environment variable is absent.
 2. The client expects Django REST Framework-style endpoints, including `courses/`, `students/`, `dashboard/admin/`, and `token/refresh/`. No proof of a deployed, reachable backend for these routes was found in this review.
-3. Authentication currently stores access and refresh JWTs in browser `localStorage` and attaches the access token through an Axios interceptor. This is not the same identity system as the archived Hatchable portal, and it does not yet demonstrate a verified account-claim bridge for the 5 legacy Student Portal users.
-4. The React pages use a Django-style student/course schema (`username`, `first_name`, `last_name`, numeric IDs, `price`) while the imported Hatchable source and Neon archive use the legacy portal's own user and course schema. A deliberate data/API mapping is required; simply pointing this frontend at the Neon database is not compatible.
+3. Authentication currently stores access and refresh JWTs in browser `localStorage` and attaches the access token through an Axios interceptor. This does not yet demonstrate a verified account-claim bridge for the 5 legacy Student Portal users.
+4. The React pages use a Django-style student/course schema (`username`, `first_name`, `last_name`, numeric IDs, `price`) while the imported legacy source and Neon archive use the portal's own user and course schema. A deliberate data/API mapping is required; simply pointing this frontend at the Neon database is not compatible.
 5. The admin dashboard and student directory call protected API endpoints, but production role enforcement must be implemented and tested server-side. Hiding pages in React is not authorization.
 
 ## Required work before production acceptance
 
-- [ ] Confirm the Django backend repository, deployment target, and live health endpoint.
+- [ ] Confirm the intended backend repository, deployment target, and live health endpoint.
 - [ ] Set a production `VITE_API_URL` to the actual HTTPS API origin (never localhost), or implement a same-origin API proxy after the backend exists.
 - [ ] Verify all API routes used by the React app, including sign-in, sign-up, token refresh, course list, student list, admin dashboard, lessons, exams, certificates, and payments.
 - [ ] Confirm secure token lifecycle, refresh rotation, logout invalidation, CORS, CSRF strategy where relevant, and HTTPS-only transport.
@@ -34,4 +34,4 @@ Read-only review of the linked `hackeryoung34-netizen/yscmt-react` source used b
 
 ## Decision
 
-The React app is a suitable path/base foundation for `/portal`, but its API and identity dependencies are not yet production-proven. Keep the current routing target unchanged while the API and account migration are completed. Do not declare the portal migrated or disable Hatchable based on a READY frontend deployment alone.
+The React app is a suitable path/base foundation for `/portal`, but its API and identity dependencies are not yet production-proven. Keep the current routing target unchanged while the API and account migration are completed. The legacy Hatchable projects have been deleted; use the independent source archive and Neon migration data as references. Do not declare the portal migrated until the API, identity and authorization acceptance checks pass.
