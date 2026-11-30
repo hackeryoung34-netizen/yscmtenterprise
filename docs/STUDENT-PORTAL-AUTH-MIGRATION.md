@@ -77,3 +77,17 @@ The Neon data copy and table-level row-count comparison are complete. The additi
 Still incomplete and not production-verified: exact CLI schema comparison, successful sign-in/sign-out/password tests, account provisioning and claim links, protected student/teacher/admin API authorization, remaining Student Portal APIs, and the Connect and AdForge AI application migrations. Production environment variables and domain routing have not been changed. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
 
 **Hatchable status:** the user confirmed all Hatchable projects are deleted. They are unavailable as runtime services or rollback. Continue using the independent archived source and Neon databases as migration references. Do not attempt to recreate Hatchable as a dependency.
+
+## First administrator bootstrap decision (2026-11-30)
+
+The owner selected `yscmtenterprise@gmail.com` as the intended first administrator email.
+
+A read-only check of the dedicated Neon database found:
+- Exactly one legacy `public.users` record with this email.
+- That legacy record has `email_verified_at` populated.
+- No Better Auth `public.user` record currently exists for this email.
+- No active `admin` role currently exists.
+
+This is an identity match, not proof of current mailbox control. Do not create an authentication account, attach the legacy identity, or grant an administrator role solely from this email selection or the legacy verification flag. The owner must complete a secure activation step proving control of the selected mailbox (or another explicitly approved identity-verification process). The activation token must be random, single-use, short-lived, stored only as a hash, and issued through a server-side privileged path that is separate from the restricted Better Auth runtime role. Do not ask the owner to send a password in chat.
+
+After successful activation, create the Better Auth account with a password set by the owner through the secure activation page, link it to the matching legacy user ID, and grant the initial `admin` role in a single audited transaction. Then test sign-in, session retrieval, sign-out, and a server-protected admin endpoint before declaring admin access operational. Email delivery is not yet confirmed as configured, so no activation message has been sent and no account or role has been created.
