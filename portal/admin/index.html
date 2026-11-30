@@ -6,7 +6,36 @@
 <style>
 :root{color-scheme:light;--navy:#10253e;--blue:#1463a5;--ink:#182536;--muted:#66758a;--line:#e3eaf1;--bg:#f3f6fa;--white:#fff;--green:#137b52}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input{font:inherit}.top{background:var(--navy);color:white;padding:18px max(20px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{font-weight:850;letter-spacing:.05em}.brand small{display:block;font-weight:500;opacity:.72;letter-spacing:0}.wrap{max-width:1180px;margin:34px auto;padding:0 18px}.auth{max-width:520px;margin:48px auto}.panel,.metric,.course{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #10253e0a}.panel{padding:26px}.eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:var(--blue)}h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:8px 0}h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button,.btn{border:0;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:750}.tabs button{background:#edf2f7;color:var(--muted)}.tabs button.active,.btn{background:var(--blue);color:white}.btn.secondary{background:#eaf1f8;color:var(--navy)}.btn:disabled{opacity:.6;cursor:wait}label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}input{width:100%;border:1px solid #ccd7e3;border-radius:9px;padding:12px;background:white;color:var(--ink)}.full{width:100%;margin-top:18px}.notice{padding:12px 14px;border-radius:10px;background:#eef5fb;color:#35516d;font-size:13px;margin:16px 0}.password-rules{font-size:12px;color:var(--muted);margin:7px 0 2px;line-height:1.6}.password-rules strong{color:var(--ink)}.rule-list{list-style:none;padding:0;margin:10px 0 4px;display:grid;gap:7px}.rule-list li{display:flex;align-items:center;gap:9px;font-size:12px;color:#a12c2c;transition:color .15s}.rule-list li .rule-icon{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:#fff0f0;color:#c03636;font-size:13px;font-weight:900;flex:none}.rule-list li.valid{color:#137b52}.rule-list li.valid .rule-icon{background:#e8f6ef;color:#137b52}.error{color:#a12c2c}.success{color:var(--green)}[hidden]{display:none!important}.headrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metric{padding:18px}.metric span{display:block;color:var(--muted);font-size:12px;font-weight:650}.metric strong{font-size:30px;display:block;margin-top:5px;color:var(--navy)}.section{margin-top:28px}.course-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.course{padding:16px}.course h3{margin:0 0 4px;font-size:16px}.pill{display:inline-block;padding:3px 8px;border-radius:30px;background:#edf6f1;color:#176c4b;font-size:11px;font-weight:800}.foot{font-size:12px;color:var(--muted);text-align:center;margin:24px 0}.hide{display:none!important}@media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.course-list{grid-template-columns:1fr}.wrap{margin-top:20px}.panel{padding:20px}.top{padding:15px 18px}}
-.password-field{position:relative;width:100%}.password-field input{padding-right:48px}.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:#66758a;cursor:pointer}.password-toggle:hover{background:#edf2f7;color:#1463a5}.password-toggle:focus-visible{outline:2px solid #1463a5;outline-offset:2px}</style>
+.password-field{position:relative;width:100%}.password-field input{padding-right:48px}.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:#66758a;cursor:pointer}.password-toggle:hover{background:#edf2f7;color:#1463a5}.password-toggle:focus-visible{outline:2px solid #1463a5;outline-offset:2px}
+/* LMS-inspired administrator workspace */
+.dashboard-shell{color:#eef4ff;background:#0b1423;border:1px solid #23334b;border-radius:22px;padding:clamp(18px,3vw,30px);box-shadow:0 22px 60px #07101f40}
+.dashboard-shell .eyebrow{color:#7fc5ff}
+.dashboard-shell h1{color:#f7fbff}
+.dashboard-shell .muted{color:#aebbd0}
+.dashboard-shell .notice{background:#14283b;border:1px solid #25445e;color:#b9d9f3}
+.dashboard-shell .metric,.dashboard-shell .course{background:#142033;border-color:#263850;color:#edf4ff;box-shadow:none}
+.dashboard-shell .metric span,.dashboard-shell .course .muted{color:#aab8cc}
+.dashboard-shell .metric strong,.dashboard-shell .course h3{color:#f4f8ff}
+.dashboard-shell .section h2{color:#f4f8ff}
+.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0 26px}
+.admin-tile{min-height:178px;border-radius:18px;padding:22px;color:white;box-shadow:0 12px 26px #0003;transition:transform .18s ease,box-shadow .18s ease}
+.admin-tile:hover{transform:translateY(-3px);box-shadow:0 18px 32px #0005}
+.admin-tile h2{color:white;margin:10px 0 5px;font-size:19px}
+.admin-tile p{margin:0 0 16px;color:#ffffffed;max-width:30ch}
+.tile-icon{font-size:27px;line-height:1}
+.tile-status{display:inline-flex;padding:5px 9px;border-radius:30px;background:#ffffff25;color:#fff;font-size:11px;font-weight:800;letter-spacing:.02em}
+.tile-courses{background:linear-gradient(135deg,#1769d2,#2452b8)}
+.tile-lessons{background:linear-gradient(135deg,#079b55,#087e68)}
+.tile-quizzes{background:linear-gradient(135deg,#8242d4,#6032b4)}
+.tile-certificates{background:linear-gradient(135deg,#ed572d,#d93628)}
+.tile-students{background:linear-gradient(135deg,#079bb7,#087c9f)}
+.tile-payments{background:linear-gradient(135deg,#e52b36,#b91f43)}
+.admin-section-label{font-size:11px;font-weight:850;letter-spacing:.14em;color:#86a0bd;margin:8px 0 12px}
+.dashboard-shell .headrow .btn{background:#1d3857;color:#eaf5ff;border:1px solid #345575}
+.dashboard-shell .pill{background:#164b3a;color:#aaf0cf}
+@media(max-width:760px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.admin-tile{padding:17px;min-height:165px}}
+@media(max-width:430px){.admin-grid{grid-template-columns:1fr}.admin-tile{min-height:140px}}
+</style>
 </head>
 <body>
 <header class="top"><div class="brand">YSCMT ENTERPRISE<small>Student Portal · Administrator Workspace</small></div><button id="signout" class="btn secondary" hidden>Sign out</button></header>
@@ -42,6 +71,15 @@
 <section id="dashboard" hidden>
 <div class="headrow"><div><div class="eyebrow">YSCMT STUDENT PORTAL</div><h1>Administrator Dashboard</h1><div id="adminIdentity" class="muted"></div></div><button class="btn secondary" id="refresh">Refresh dashboard</button></div>
 <div class="notice">Protected administrator session verified by the server. This initial release is read-only; student records and course data are not changed from this dashboard.</div>
+<div class="admin-grid" aria-label="Administrator tools">
+  <article class="admin-tile tile-courses"><div class="tile-icon">📚</div><h2>Courses</h2><p>Create and manage training courses.</p><span class="tile-status">Catalogue · Read only</span></article>
+  <article class="admin-tile tile-lessons"><div class="tile-icon">🎥</div><h2>Lessons</h2><p>Organise video lessons and learning resources.</p><span class="tile-status">Coming soon</span></article>
+  <article class="admin-tile tile-quizzes"><div class="tile-icon">📝</div><h2>Quizzes</h2><p>Prepare quizzes, exams and assessments.</p><span class="tile-status">Coming soon</span></article>
+  <article class="admin-tile tile-certificates"><div class="tile-icon">🎓</div><h2>Certificates</h2><p>Review issued certificates and awards.</p><span class="tile-status">Coming soon</span></article>
+  <article class="admin-tile tile-students"><div class="tile-icon">👨‍🎓</div><h2>Students</h2><p>Monitor student accounts and learning progress.</p><span class="tile-status">Coming soon</span></article>
+  <article class="admin-tile tile-payments"><div class="tile-icon">💳</div><h2>Payments</h2><p>Review enrolment payments and transaction records.</p><span class="tile-status">Coming soon</span></article>
+</div>
+<div class="admin-section-label">OVERVIEW & PERFORMANCE</div>
 <div class="metrics">
 <div class="metric"><span>Student profiles</span><strong id="mStudents">—</strong></div>
 <div class="metric"><span>All courses</span><strong id="mCourses">—</strong></div>
