@@ -1,5 +1,15 @@
 const { Pool } = require("pg");
-const { getAuthPool } = require("./student-portal-auth");
+const { Pool } = require("pg");
+let authPool;
+function getAuthPool() {
+  const connectionString = process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL;
+  if (!connectionString) throw new Error("YSCMT Student Portal auth database is not configured.");
+  if (!authPool) {
+    authPool = new Pool({ connectionString, max: 2, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 });
+    authPool.on("error", (error) => console.error("[YSCMT Student Portal auth database]", error.message));
+  }
+  return authPool;
+}
 function getSuperAdminEmail() { return (process.env.YSCMT_PORTAL_SUPER_ADMIN_EMAIL || "yscmtenterprise@gmail.com").trim().toLowerCase(); }
 
 let dataPool;
