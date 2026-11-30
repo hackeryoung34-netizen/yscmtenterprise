@@ -21,13 +21,26 @@ module.exports = async function studentMe(req, res) {
     return send(res, identity.status, { error: identity.error });
   }
 
-  // This endpoint deliberately exposes only the verified Better Auth identity.
-  // Legacy student profile/link data is withheld until the scoped DB API is deployed.
-  return send(res, 200, {
-    authenticated: true,
-    user: identity.user,
-    session: { expiresAt: identity.session.expiresAt },
-    profileStatus: "not_linked_or_not_loaded",
-    message: "Your sign-in is valid. Student profile data will appear after secure account linking is enabled."
-  });
+  try {
+    const profiles = await callPortalFunction("get_my_profile", identity.user.id);
+    const profile = profiles[0] || null;
+    return send(res, 200, {
+      authenticated: true,
+      user: identity.user,
+      session: { expiresAt: identity.session.expiresAt },
+      profileStatus: profile ? "linked" : "not_linked",
+      profile
+    });
+  } catch (error) {
+    if (error && error.code === "PORTAL_DATA_NOT_CONFIGURED") {
+      return send(res, 200, {
+        authenticated: true,
+        user: identity.user,
+        session: { expiresAt: identity.session.expiresAt },
+        profileStatus: "not_loaded",
+        message: "Your sign-in is valid. Student profile data is not connected yet."
+      });
+    }
+    return send(res, 503, { error: "Your student profile is temporarily unavailable." });
+  }
 };
