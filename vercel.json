@@ -57,6 +57,10 @@
       "destination": "/api/revenue?route=admin-system-settings"
     },
     {
+      "source": "/portal/",
+      "destination": "https://yscmt-react.vercel.app/"
+    },
+    {
       "source": "/portal",
       "destination": "https://yscmt-react.vercel.app/"
     },
