@@ -1,5 +1,5 @@
 import { toNodeHandler } from "better-auth/node";
-import { getAuth } from "./auth-config.mjs";
+import { getAuth } from "../../../lib/student-portal-auth.mjs";
 
 const handler = async (req, res) => {
   const auth = await getAuth();
