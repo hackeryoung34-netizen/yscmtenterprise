@@ -21,6 +21,14 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/student-portal/auth",
+      "destination": "/api/revenue?route=student-auth&authPath=/ok"
+    },
+    {
+      "source": "/api/student-portal/auth/:path*",
+      "destination": "/api/revenue?route=student-auth&authPath=/:path*"
+    },
+    {
       "source": "/api/student-portal/courses",
       "destination": "/api/revenue?route=student-courses"
     },
