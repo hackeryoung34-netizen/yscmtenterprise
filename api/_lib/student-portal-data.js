@@ -102,7 +102,13 @@ async function adminDashboard(req, res) {
     courses: recentCourses.rows
   });
 }
+async function publicCourses(req, res) {
+  if (req.method !== "GET") { res.setHeader("Allow", "GET"); return send(res, 405, { error: "Method not allowed." }); }
+  const result = await getAuthPool().query("select id, title, description, level, fee_amount, fee_currency from public.courses where active = true order by title asc");
+  return send(res, 200, { courses: result.rows });
+}
 async function handle(route, req, res) {
+  if (route === "student-courses") return publicCourses(req, res);
   if (route === "student-admin-bootstrap") return adminBootstrap(req, res);
   if (route === "student-admin-dashboard") return adminDashboard(req, res);
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return send(res, 405, { error: "Method not allowed." }); }
