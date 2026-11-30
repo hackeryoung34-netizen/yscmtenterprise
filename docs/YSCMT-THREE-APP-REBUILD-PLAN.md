@@ -39,7 +39,7 @@ The migration branch contains an archived source import and dedicated Neon desti
 | YSCMT Connect | odd-flower-59014209 | br-noisy-hat-bhbccsa0 | yscmt_connect |
 | AdForge AI | round-term-16397339 | br-blue-cherry-bhhyo0vp | adforge_ai |
 
-The migration status report records 110 archived source files, 43 tables, and row-count verification for copied data. This is a data/source foundation only; it does not establish that the replacement applications are production-ready.
+The migration reports record 110 archived source files, 43 tables, and row-count verification for copied data. This is a data/source foundation only; it does not establish that the replacement applications are production-ready.
 
 ## Rebuild sequence
 
@@ -95,11 +95,13 @@ For each application, verify:
 ## Current release status
 
 - Source archive and Neon data foundation: reported complete on the migration branch.
-- Better Auth and least-privilege foundation: partially implemented for Student Portal only.
-- Connect and AdForge AI runtime rebuilds: not yet verified.
-- End-to-end production verification: not complete.
-- Production cutover: not authorized or performed.
-- Hatchable shutdown: not performed.
+- Student Portal: Neon schema foundation and Better Auth runtime are implemented on the migration branch. The Preview build and anonymous health/session checks, plus public course and certificate-lookup endpoints, were reported passing on the latest migration report. Four active courses were returned by the public course endpoint.
+- Student Portal remaining work: compare the pinned Better Auth CLI schema, implement and test account claiming/activation and password flows, complete protected student/teacher/admin APIs, and test all student learning workflows.
+- YSCMT Connect runtime rebuild: not yet verified.
+- AdForge AI runtime rebuild: not yet verified.
+- Complete end-to-end verification across all three apps: not complete.
+- Production environment configuration, domain cutover, and production release: not performed or authorized.
+- Hatchable shutdown: not performed; retain as rollback until replacement acceptance and separate shutdown approval.
 
 ## Definition of done
 
