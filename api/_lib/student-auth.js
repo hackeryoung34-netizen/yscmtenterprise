@@ -2,7 +2,7 @@ const { Pool } = require("pg");
 
 let handlerPromise;
 
-function getAuthHandler() {
+function getAuthContext() {
   if (!handlerPromise) {
     handlerPromise = (async () => {
       const connectionString = process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL;
@@ -46,7 +46,7 @@ function getAuthHandler() {
         }
       });
 
-      return toNodeHandler(auth);
+      return { auth, handler: toNodeHandler(auth) };
     })().catch((error) => {
       handlerPromise = null;
       throw error;
@@ -69,8 +69,8 @@ module.exports = async function studentAuthHandler(req, res) {
     query.delete("route");
     query.delete("authPath");
     req.url = "/api/student-portal/auth" + authPath + (query.toString() ? "?" + query.toString() : "");
-    const handler = await getAuthHandler();
-    return handler(req, res);
+    const context = await getAuthContext();
+    return context.handler(req, res);
   } catch (error) {
     console.error("[YSCMT Student Portal auth]", {
       name: error && error.name ? error.name : "Error",
@@ -81,4 +81,9 @@ module.exports = async function studentAuthHandler(req, res) {
       return res.json({ error: "Student Portal authentication is temporarily unavailable." });
     }
   }
+};
+
+module.exports.getStudentSession = async function getStudentSession(req) {
+  const context = await getAuthContext();
+  return context.auth.api.getSession({ headers: req.headers });
 };
