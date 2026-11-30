@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>YSCMT Student Portal Admin</title>
+<style>
+:root{color-scheme:light;--navy:#10253e;--blue:#1463a5;--ink:#182536;--muted:#66758a;--line:#e3eaf1;--bg:#f3f6fa;--white:#fff;--green:#137b52}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input{font:inherit}.top{background:var(--navy);color:white;padding:18px max(20px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{font-weight:850;letter-spacing:.05em}.brand small{display:block;font-weight:500;opacity:.72;letter-spacing:0}.wrap{max-width:1180px;margin:34px auto;padding:0 18px}.auth{max-width:520px;margin:48px auto}.panel,.metric,.course{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #10253e0a}.panel{padding:26px}.eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:var(--blue)}h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:8px 0}h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button,.btn{border:0;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:750}.tabs button{background:#edf2f7;color:var(--muted)}.tabs button.active,.btn{background:var(--blue);color:white}.btn.secondary{background:#eaf1f8;color:var(--navy)}.btn:disabled{opacity:.6;cursor:wait}label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}input{width:100%;border:1px solid #ccd7e3;border-radius:9px;padding:12px;background:white;color:var(--ink)}.full{width:100%;margin-top:18px}.notice{padding:12px 14px;border-radius:10px;background:#eef5fb;color:#35516d;font-size:13px;margin:16px 0}.error{color:#a12c2c}.success{color:var(--green)}[hidden]{display:none!important}.headrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metric{padding:18px}.metric span{display:block;color:var(--muted);font-size:12px;font-weight:650}.metric strong{font-size:30px;display:block;margin-top:5px;color:var(--navy)}.section{margin-top:28px}.course-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.course{padding:16px}.course h3{margin:0 0 4px;font-size:16px}.pill{display:inline-block;padding:3px 8px;border-radius:30px;background:#edf6f1;color:#176c4b;font-size:11px;font-weight:800}.foot{font-size:12px;color:var(--muted);text-align:center;margin:24px 0}.hide{display:none!important}@media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.course-list{grid-template-columns:1fr}.wrap{margin-top:20px}.panel{padding:20px}.top{padding:15px 18px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">YSCMT ENTERPRISE<small>Student Portal · Administrator Workspace</small></div><button id="signout" class="btn secondary" hidden>Sign out</button></header>
+<main class="wrap">
+<section id="authView" class="auth panel">
+<div class="eyebrow">SECURE ADMINISTRATOR ACCESS</div><h1>Student Portal Control Centre</h1>
+<p class="muted">A private workspace for authorised YSCMT administrators. Every administrator permission is verified on the server.</p>
+<div class="tabs"><button id="loginTab" class="active" type="button">Sign in</button><button id="setupTab" type="button">Initial setup</button></div>
+<form id="loginForm">
+<label for="loginEmail">Administrator email</label><input id="loginEmail" type="email" value="yscmtenterprise@gmail.com" readonly autocomplete="username" required>
+<label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+<button class="btn full" type="submit">Sign in securely</button>
+</form>
+<form id="setupForm" hidden>
+<div class="notice">Initial setup is restricted to the designated Super Admin email. Registration for all other email addresses is blocked on the server.</div>
+<label for="setupName">Administrator name</label><input id="setupName" maxlength="120" autocomplete="name" required>
+<label for="setupEmail">Authorised email</label><input id="setupEmail" type="email" value="yscmtenterprise@gmail.com" readonly required>
+<label for="setupPassword">Create a strong password</label><input id="setupPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+<button class="btn full" type="submit">Create Super Admin account</button>
+</form>
+<p id="authMessage" aria-live="polite"></p>
+<p class="foot">Student accounts cannot access this workspace. Do not share your administrator password.</p>
+</section>
+<section id="dashboard" hidden>
+<div class="headrow"><div><div class="eyebrow">YSCMT STUDENT PORTAL</div><h1>Administrator Dashboard</h1><div id="adminIdentity" class="muted"></div></div><button class="btn secondary" id="refresh">Refresh dashboard</button></div>
+<div class="notice">Protected administrator session verified by the server. This initial release is read-only; student records and course data are not changed from this dashboard.</div>
+<div class="metrics">
+<div class="metric"><span>Student profiles</span><strong id="mStudents">—</strong></div>
+<div class="metric"><span>All courses</span><strong id="mCourses">—</strong></div>
+<div class="metric"><span>Active courses</span><strong id="mActiveCourses">—</strong></div>
+<div class="metric"><span>Total enrolments</span><strong id="mEnrolments">—</strong></div>
+<div class="metric"><span>Pending enrolments</span><strong id="mPending">—</strong></div>
+<div class="metric"><span>Approved enrolments</span><strong id="mApproved">—</strong></div>
+<div class="metric"><span>Completed enrolments</span><strong id="mCompleted">—</strong></div>
+<div class="metric"><span>Certificates</span><strong id="mCertificates">—</strong></div>
+</div>
+<div class="section"><h2>Course catalogue</h2><div id="courses" class="course-list"></div></div>
+<p id="dashMessage" class="muted" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const authView=$("authView"),dashboard=$("dashboard");
+function showMessage(text,kind){const el=$("authMessage");el.textContent=text;el.className=kind||"";}
+function tabs(mode){const setup=mode==="setup";$("loginForm").hidden=setup;$("setupForm").hidden=!setup;$("loginTab").classList.toggle("active",!setup);$("setupTab").classList.toggle("active",setup);showMessage("","");}
+$("loginTab").onclick=()=>tabs("login");$("setupTab").onclick=()=>tabs("setup");
+async function jsonFetch(url,options={}){const r=await fetch(url,{credentials:"include",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"The request could not be completed.");return d;}
+$("setupForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;showMessage("Creating the designated Super Admin account…","");try{const d=await jsonFetch("/api/revenue?route=student-admin-bootstrap",{method:"POST",body:JSON.stringify({email:"yscmtenterprise@gmail.com",name:$("setupName").value.trim(),password:$("setupPassword").value})});tabs("login");showMessage(d.message||"Account created. Sign in now.","success");$("loginPassword").value="";}catch(err){showMessage(err.message,"error");}finally{b.disabled=false;}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;showMessage("Checking administrator credentials…","");try{await jsonFetch("/api/student-portal/auth/sign-in/email",{method:"POST",body:JSON.stringify({email:"yscmtenterprise@gmail.com",password:$("loginPassword").value})});await loadDashboard();}catch(err){showMessage(err.message,"error");}finally{b.disabled=false;}});
+async function loadDashboard(){try{const d=await jsonFetch("/api/revenue?route=student-admin-dashboard");$("adminIdentity").textContent=(d.administrator.name||"Super Admin")+" · "+d.administrator.email+" · "+d.administrator.role;const m=d.metrics;const pairs={mStudents:m.students,mCourses:m.courses,mActiveCourses:m.active_courses,mEnrolments:m.enrolments,mPending:m.pending_enrolments,mApproved:m.approved_enrolments,mCompleted:m.completed_enrolments,mCertificates:m.certificates};Object.entries(pairs).forEach(([id,v])=>$(id).textContent=Number(v).toLocaleString());$("courses").innerHTML=(d.courses||[]).map(c=>'<article class="course"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>'+safe(c.title)+'</h3><span class="pill">'+(c.active?"ACTIVE":"INACTIVE")+'</span></div><div class="muted">'+safe(c.level)+' · '+safe(c.fee_currency)+' '+Number(c.fee_amount||0).toLocaleString()+'</div></article>').join("")||'<div class="notice">No courses found in the catalogue.</div>';$("dashMessage").textContent="Last updated "+new Date().toLocaleString();authView.hidden=true;dashboard.hidden=false;$("signout").hidden=false;}catch(err){if(err.message.includes("sign in")||err.message.includes("permission")){dashboard.hidden=true;authView.hidden=false;showMessage(err.message,"error");}else{$("dashMessage").textContent=err.message;}}}
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("refresh").onclick=loadDashboard;
+$("signout").onclick=async()=>{try{await jsonFetch("/api/student-portal/auth/sign-out",{method:"POST",body:"{}"});}catch{}location.reload();};
+(async()=>{try{await loadDashboard();}catch{}})();
+</script>
+</body></html>
