@@ -58,7 +58,7 @@ The SQL foundation remains at `migrations/024_student_portal_auth_foundation.sql
 
 Before enabling authenticated student routes:
 
-- Configure encrypted Vercel Production environment variables: `YSCMT_STUDENT_PORTAL_DATABASE_URL`, `BETTER_AUTH_SECRET` (random, at least 32 characters), and `BETTER_AUTH_URL=https://yscmtenterprise.ng`.
+- Promote the already tested Preview-only environment configuration to Production only after all protected routes and account-claim acceptance tests pass. The current Neon connection and Better Auth secret are configured for the migration Preview branch only; no Production auth environment variables have been set.
 - Generate and review the exact Better Auth 1.7.29 PostgreSQL schema and compare it with the applied core tables; use a reviewed follow-up migration if any differences are found.
 - Replace the current Neon owner connection with a least-privilege application role before production use.
 - Run a deploy/build and verify `GET /api/student-portal/auth/ok` returns the documented healthy response; then test sign-in, session retrieval, sign-out, cookie flags and expiry.
@@ -70,6 +70,6 @@ Before enabling authenticated student routes:
 
 ## Current status
 
-The Neon data copy and table-level row-count comparison are complete. The additive Better Auth and identity foundation is now applied and verified in the dedicated Student Portal Neon database. The Vercel-native public course and certificate-read routes use Neon. The Better Auth server runtime and Vercel rewrite are committed on the migration branch, but exact CLI schema comparison, Vercel environment configuration, deployment, account provisioning and protected student/teacher/admin API authorization are not yet complete or production-verified. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
+The Neon data copy and table-level row-count comparison are complete. The additive Better Auth and identity foundation is applied and verified in the dedicated Student Portal Neon database. The Vercel Preview build is READY; branch-scoped Better Auth environment variables are configured, and live anonymous auth health/session checks pass. The Vercel-native public course and certificate-read routes use Neon. However, exact CLI schema comparison, sign-in/sign-out/password tests, account provisioning and claim links, protected student/teacher/admin API authorization, remaining Student Portal APIs, and the Connect and AdForge AI application migrations are not complete or production-verified. Production environment variables and domain routing have not been changed. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
 
 Keep Hatchable online as the rollback source until the Neon-backed replacement has passed the complete acceptance process and the user approves the cutover.
