@@ -1,46 +1,63 @@
 # Student Portal identity and authentication migration
 
-Updated: 2026-11-26
+Updated: 2026-11-30
 
 ## Audit findings
 
 A read-only inspection of the migrated Neon database `yscmt_student_portal` confirmed:
 
-- `public.users` contains 5 user records.
+- `public.users` contains 5 legacy user records.
 - All 5 have an email address and a non-null `email_verified_at`.
-- The table has identity/profile fields (`id`, `email`, `name`, `image`, `hatchable_user_id`, `google_sub`, timestamps), but no password hash, password salt, refresh token, or session-token columns.
-- `public.student_profiles` currently contains 0 rows and `public.enrollments` contains 0 rows.
-- Existing student-owned records refer to the legacy `users.id` string. That identifier must not be silently replaced with a new authentication provider's UUID.
+- The legacy table has identity/profile fields (`id`, `email`, `name`, `image`, `hatchable_user_id`, `google_sub`, timestamps), but no portable password hashes or session credentials.
+- `public.student_profiles` currently contains 0 rows and `public.enrollments` contains 0 rows in the migrated copy.
+- Existing student-owned records refer to the legacy `users.id` string. That identifier must remain stable.
 
-This means the source database does not contain portable password credentials. It is unsafe to invent passwords, copy browser sessions, or claim existing passwords will continue working after migration.
+Hatchable passwords and browser sessions cannot safely be copied from the available export. Existing users must complete a secure account activation/reset process.
 
-## Required destination design
+## Approved destination architecture
 
-Use a supported identity provider (preferred: the existing YSCMT Supabase Auth integration) for new sign-in and account recovery. The Vercel server must validate the bearer token with the provider before reading or changing student records.
+**Use Neon PostgreSQL for the Student Portal database and identity store. Do not use Supabase or Supabase Auth for the Hatchable migration.** The separate Supabase projects are outside this migration and must not be restored, upgraded, or made a dependency of the new portal.
 
-For existing accounts:
+- Student Portal application data and identity tables live in the dedicated Neon database `yscmt_student_portal`.
+- Connect and AdForge AI continue to use their own dedicated Neon databases.
+- Authentication must use a maintained Node.js authentication library compatible with Vercel serverless functions and PostgreSQL, configured to use the Student Portal Neon database only.
+- Passwords must be stored only as strong salted password hashes using the library's supported secure password-hashing implementation; never store plaintext passwords.
+- Sessions must use high-entropy opaque tokens, store only token hashes in Neon, and be delivered in Secure, HttpOnly, SameSite cookies. Enforce expiry, rotation/revocation and CSRF protections.
+- Account activation/reset tokens must be single-use, expiring, random, and stored only as hashes in Neon.
+- Keep database credentials server-side in encrypted Vercel environment variables; use a least-privilege Neon application role, not the database owner.
 
-1. Match the verified identity to the legacy account by normalized, verified email.
-2. Preserve the original `public.users.id` as the legacy student key for existing enrolments, certificates, payments, progress and audit relationships.
-3. Store an explicit provider-user-ID to legacy-user-ID mapping in a dedicated table, with unique constraints on both identifiers. Do not infer or rewrite ownership at request time using an unverified email.
-4. Require a one-time verified email/password reset or account-claim flow before creating that mapping.
-5. Do not allow a newly registered account to claim an existing legacy record solely by supplying its email address; require the identity provider's verified-email claim and a single-use, expiring claim token.
-6. Enforce role/permission checks server-side for every admin and teacher route. A valid student session must never imply admin or teacher access.
+## Existing-account migration
 
-For new accounts, create a new legacy identity record and provider mapping in a single transaction after identity verification. Keep the database's existing text user IDs stable.
+1. Preserve every legacy `public.users.id` as the student ownership key for enrolments, certificates, payments, progress and audit relationships.
+2. Create an explicit identity mapping table in Neon between the authentication-library user ID and the legacy user ID. Both sides must have unique constraints.
+3. Existing users must complete a verified account-claim/activation flow before the mapping is created. Do not link accounts based on an email address supplied by the browser.
+4. No password can be carried over from Hatchable because no portable password hash exists in the export.
+5. Do not fabricate credentials or send password resets without a configured delivery mechanism. Until a verified delivery method is configured, an authorized admin may issue a single-use activation link for manual delivery.
+6. New accounts must create their auth identity, legacy user row and mapping safely, with transactional consistency where possible.
+
+## Authorization requirements
+
+- Enforce student, teacher and admin roles on the server for every protected API route.
+- A valid student session must never grant teacher or admin access.
+- Derive the user and legacy user ID from the validated server session, never from client-supplied IDs.
+- Enforce ownership in SQL queries for profiles, enrolments, lessons, progress, exams, submissions, certificates and payments.
+- Rate-limit sign-in, activation, password-reset and sensitive account actions; write security audit events.
+- Never expose password hashes, session tokens, activation tokens, database URLs or provider secrets in responses or logs.
 
 ## Implementation gates
 
 Before enabling authenticated student routes:
 
-- Confirm the selected Supabase project is active, accessible, and approved for use; do not restore or upgrade a paused project without checking cost.
-- Confirm the Vercel environment variables are configured without exposing values in logs or Git.
-- Add schema migration for the identity mapping and claim-token records, with hashed single-use tokens and expiry.
-- Implement token verification, account claim, sign-in recovery, logout/session expiry, and role authorization.
-- Add rate limits and audit events to account-claim and recovery endpoints.
-- Test account linking against all five existing users without returning email addresses or other personal data in build logs.
-- Test that unauthenticated requests receive 401, student tokens cannot call admin routes, and expired/used claim tokens are rejected.
+- Add Neon migrations for auth users, identity mappings, sessions, activation/reset tokens, role assignments and relevant indexes/constraints.
+- Integrate the selected maintained Node.js auth library with the Student Portal Neon database.
+- Implement account activation, sign-in, sign-out, session expiry/revocation and password recovery.
+- Configure a verified email delivery provider or retain the controlled admin-issued, manually delivered activation-link fallback.
+- Verify all five legacy accounts can be claimed without changing their legacy IDs.
+- Verify unauthenticated requests receive 401; student sessions cannot call teacher/admin routes; expired, revoked and reused tokens are rejected.
+- Verify all authorization and payment workflows against the migrated Neon data before production cutover.
 
 ## Current status
 
-No identity provider has been connected to the new Vercel API yet. No existing account has been linked, no password reset has been sent, and no user credentials have been changed. The Hatchable portal remains the active rollback system until the complete flow is implemented and accepted.
+The Neon data copy and table-level row-count comparison are complete. The Vercel-native public course and certificate-read routes use Neon. The authentication system and protected runtime routes are not yet implemented or production-verified. No existing account has been linked, no password reset has been sent, and no user credentials have been changed.
+
+Keep Hatchable online as the rollback source until the Neon-backed replacement has passed the complete acceptance process and the user approves the cutover.
