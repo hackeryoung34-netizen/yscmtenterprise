@@ -578,6 +578,11 @@ async function studentPortalPublicRoute(req,res,route){
 }
 
 module.exports=async function handler(req,res){
+  const earlyRoute=clean(req.query&&req.query.route,30);
+  if(earlyRoute==="student-auth"){
+    try{return await require("./_lib/student-auth")(req,res);}
+    catch{return send(res,503,{error:"Student Portal authentication is temporarily unavailable."});}
+  }
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   const route=clean(req.query&&req.query.route,30);
   try{
