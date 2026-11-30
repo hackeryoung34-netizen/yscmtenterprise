@@ -1,5 +1,4 @@
 const { Pool } = require("pg");
-const { Pool } = require("pg");
 let authPool;
 function getAuthPool() {
   const connectionString = process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL;
