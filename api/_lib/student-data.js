@@ -32,7 +32,8 @@ async function callPortalFunction(functionName, authUserId, args = []) {
   const allowed = new Set([
     "list_my_enrolments",
     "list_my_progress",
-    "list_my_certificates"
+    "list_my_certificates",
+    "get_my_profile"
   ]);
   if (!allowed.has(functionName)) throw new Error("Unapproved Student Portal data function.");
   if (typeof authUserId !== "string" || !authUserId) throw new Error("Authenticated user ID is required.");
