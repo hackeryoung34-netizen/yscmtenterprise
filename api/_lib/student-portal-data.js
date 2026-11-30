@@ -30,7 +30,7 @@ function send(res, status, payload) {
 async function getUser(req) {
   const baseURL = process.env.BETTER_AUTH_URL;
   if (!baseURL) throw new Error("Better Auth URL is not configured.");
-  const response = await fetch(baseURL.replace(/\\/$/, "") + "/api/student-portal/auth/get-session", {
+  const response = await fetch(baseURL + "/api/student-portal/auth/get-session", {
     method: "GET",
     headers: { cookie: req.headers.cookie || "", origin: baseURL },
     cache: "no-store"
@@ -71,7 +71,7 @@ async function adminBootstrap(req, res) {
     const admins = await db.query("select count(*)::int as total from public.student_portal_roles where role = 'admin' and is_active = true");
     if (Number(admins.rows[0]?.total || 0) > 0) return send(res, 403, { error: "The initial administrator has already been activated." });
     const baseURL = process.env.BETTER_AUTH_URL;
-    const signup = await fetch(baseURL.replace(/\\/$/, "") + "/api/student-portal/auth/sign-up/email", {
+    const signup = await fetch(baseURL + "/api/student-portal/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: baseURL },
       body: JSON.stringify({ name, email, password })
