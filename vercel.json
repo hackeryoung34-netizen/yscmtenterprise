@@ -21,6 +21,22 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/student-portal/auth",
+      "destination": "/api/revenue?route=student-auth&authPath=/ok"
+    },
+    {
+      "source": "/api/student-portal/auth/:path*",
+      "destination": "/api/revenue?route=student-auth&authPath=/:path*"
+    },
+    {
+      "source": "/api/student-portal/courses",
+      "destination": "/api/revenue?route=student-courses"
+    },
+    {
+      "source": "/api/student-portal/certificate-verify",
+      "destination": "/api/revenue?route=student-certificate-verify"
+    },
+    {
       "source": "/api/admin/operations",
       "destination": "/api/revenue?route=admin-operations"
     },
@@ -35,6 +51,14 @@
     {
       "source": "/api/admin/system-settings",
       "destination": "/api/revenue?route=admin-system-settings"
+    },
+    {
+      "source": "/portal",
+      "destination": "https://yscmt-react.vercel.app/"
+    },
+    {
+      "source": "/portal/:path*",
+      "destination": "https://yscmt-react.vercel.app/:path*"
     },
     {
       "source": "/api/business-directory",

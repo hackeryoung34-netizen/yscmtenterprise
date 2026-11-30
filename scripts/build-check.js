@@ -33,6 +33,10 @@ try {
     process.stderr.write("Duplicate Vercel rewrite source detected.\n");
   }
   const requiredRoutes = new Map([
+    ["/api/student-portal/auth", "/api/revenue?route=student-auth&authPath=/ok"],
+    ["/api/student-portal/auth/:path*", "/api/revenue?route=student-auth&authPath=/:path*"],
+    ["/api/student-portal/courses", "/api/revenue?route=student-courses"],
+    ["/api/student-portal/certificate-verify", "/api/revenue?route=student-certificate-verify"],
     ["/api/business-directory", "/api/revenue?route=directory"],
     ["/api/admin/business-directory", "/api/revenue?route=admin-directory"],
     ["/api/revenue/health", "/api/revenue?route=health"],
@@ -93,6 +97,22 @@ if (fs.existsSync(revenueApiPath)) {
   }
 }
 const revenueSource = fs.existsSync(revenueApiPath) ? fs.readFileSync(revenueApiPath, "utf8") : "";
+const studentAuthPath = path.join(root, "api", "_lib", "student-auth.js");
+const studentAuthSource = fs.existsSync(studentAuthPath) ? fs.readFileSync(studentAuthPath, "utf8") : "";
+const authGuards = [
+  ["Student auth dispatch runs before body parsing", (() => { const start = revenueSource.indexOf("module.exports=async function handler(req,res){"); const auth = revenueSource.indexOf('if(earlyRoute==="student-auth")', start); const body = revenueSource.indexOf("await readRawRequestBody(req)", start); return start >= 0 && auth > start && body > auth; })()],
+  ["Better Auth uses the dedicated Student Portal Neon database", studentAuthSource.includes("YSCMT_STUDENT_PORTAL_DATABASE_URL")],
+  ["Better Auth requires a server secret", studentAuthSource.includes("BETTER_AUTH_SECRET") && studentAuthSource.includes("secret.length < 32")],
+  ["Better Auth requires canonical HTTPS", studentAuthSource.includes('!baseURL.startsWith("https://")')],
+  ["Public self-registration remains disabled until account claiming is ready", studentAuthSource.includes("disableSignUp: true")],
+  ["Secure cookies are enabled", studentAuthSource.includes("useSecureCookies: true")]
+];
+for (const [label, ok] of authGuards) {
+  if (!ok) {
+    failed = true;
+    process.stderr.write("Missing Student Portal auth safety check: " + label + "\\n");
+  }
+}
 if (!revenueSource.includes('if(route==="admin-session")return await adminSession(req,res,getRevenueSql());') ||
     !revenueSource.includes('if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());') ||
     !revenueSource.includes("async function adminSession(req,res,sql)") ||
