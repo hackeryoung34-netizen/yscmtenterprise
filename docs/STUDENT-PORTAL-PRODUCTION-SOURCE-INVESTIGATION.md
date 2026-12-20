@@ -38,3 +38,16 @@ To continue safely, identify the exact Vercel deployment/project serving `https:
 ## Change record
 
 This document records only source inspection findings. No production files, databases, DNS records, environment variables, deployments, or the `main` branch were changed.
+
+## Additional routing and navigation verification (20 December 2026)
+
+The current `main` branch was checked directly:
+
+- `index.html` contains the general `/admin/` navigation link (line 931 in the inspected revision).
+- The same homepage source contains no `/portal`, `Student Admin Dashboard`, or `Student Management` navigation reference.
+- `vercel.json` contains API rewrites for existing admin/business/revenue modules, but no `/portal` rewrite, destination, or dedicated portal routing rule.
+- The existing general Admin Portal navigation link must remain unchanged.
+
+These findings strengthen the conclusion that the public `/portal` route is not represented by the inspected `main` source and its Vercel routing configuration. They do not prove the live route is unavailable; it may be served by another project, repository, deployment configuration, or origin.
+
+No source files on `main` were changed. No deployment, database, environment, DNS, or production setting was changed.
