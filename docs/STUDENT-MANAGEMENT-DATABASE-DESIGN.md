@@ -157,3 +157,36 @@ A successful foreign-key check alone is not enough for education workflows. The 
 5. All state transitions are explicitly allowed; for example, a withdrawn enrolment must not silently become completed.
 
 These notes refine the draft only. They do not create or alter a database, migration, or production record.
+
+## Provisioning record — 20 December 2026
+
+**Status: Dedicated Neon project and initial schema provisioned on the development branch. Not connected to the application or production.**
+
+- Neon organization: `Yusufa` (Free plan).
+- Project: `YSCMT-Student-Management`.
+- Project ID: `plain-shadow-37430540`.
+- Region: `aws-eu-central-1` (Frankfurt).
+- PostgreSQL: 18.
+- Default branch: `development` (`br-withered-leaf-bgqns6x6`).
+- Database: `yscmt_students`, owned by `yscmt_student_owner`.
+- Application role: `yscmt_student_app`, scoped to this database with read/write privileges; DELETE was revoked from all tables and UPDATE/DELETE were revoked from the audit log table.
+- Verified application-role privileges: SELECT/INSERT/UPDATE allowed on student records; DELETE denied; audit INSERT allowed; audit UPDATE/DELETE denied.
+- Nine tables and supporting indexes were created and verified. No student records, courses, payments, or certificates were inserted.
+- A composite foreign-key refinement ensures a certificate's student and course must match its enrolment.
+- Migration preparation was tested on temporary branches before applying to the development branch; temporary migration branches were deleted after application.
+
+### Applied schema choices and remaining service rules
+
+- The current schema enforces one enrolment per student/course pair. Re-enrolment/retakes therefore require an explicit future schema decision before use.
+- Attendance and assessment results use composite foreign keys so records cannot associate an enrolment with a different course.
+- Certificate records are structurally linked to the matching student/course enrolment. The service must still verify completion and eligibility before any issuance; issuance is not implemented.
+- Assessment score upper-bound validation (score must not exceed the assessment maximum) remains a transactional service-layer responsibility.
+- Student number, certificate number, and verification-code generation remain server-side implementation responsibilities.
+- Payment tables and payment integration were intentionally not created because the trusted payment source has not yet been identified.
+
+### Not yet completed
+
+- No application connection string has been added to Vercel or any other host.
+- No student API endpoints or UI data actions have been implemented.
+- No production branch, production deployment, student login, bulk import, or payment writes exist.
+- Database access remains through the Neon project only; the application role password is not published in this repository or browser code.
