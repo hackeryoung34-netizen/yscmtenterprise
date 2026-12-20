@@ -51,3 +51,13 @@ The current `main` branch was checked directly:
 These findings strengthen the conclusion that the public `/portal` route is not represented by the inspected `main` source and its Vercel routing configuration. They do not prove the live route is unavailable; it may be served by another project, repository, deployment configuration, or origin.
 
 No source files on `main` were changed. No deployment, database, environment, DNS, or production setting was changed.
+
+## Additional repository and deployment-account investigation (20 December 2026)
+
+A read-only inventory of repositories visible to the connected GitHub account returned seven repositories owned by `hackeryoung34-netizen`. The inspected repository trees for `yusufasanisalehkadage.com`, `all-data`, `yscmt-os`, `yscmtgame`, and `airspace` contained no paths matching student, portal, course, lesson, quiz, or Hatchable. A GitHub code search for the known legacy portal hostname and the course-catalogue terms returned no matches.
+
+This inventory is limited to repositories visible to the current GitHub connection and indexed/default-branch search. It cannot rule out a repository that is not connected, inaccessible, or hosted outside GitHub.
+
+A read-only Vercel project-list request for the known team was also denied with HTTP 403. No Vercel CLI executable or local Vercel credentials were available in the working environment for the documented CLI fallback. Therefore the project/domain mapping could not be verified.
+
+No repository was deleted, no project or deployment was changed, and no production configuration was modified.
