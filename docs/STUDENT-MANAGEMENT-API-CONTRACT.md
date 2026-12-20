@@ -90,3 +90,18 @@ The final public rewrite paths and query parameter names must match the existing
 Before implementation, confirm the dedicated Neon student database, student profile fields, student identifier policy, enrolment rules, and retention/deletion policy. Before release, require a reviewed migration, endpoint tests, authorization tests, and a separate explicit approval for merging to `main` and deploying.
 
 **Current state:** This document is a contract proposal only. No Neon project, database, environment variable, migration, API endpoint, or production deployment was created or changed.
+
+## Provisioned database target — 20 December 2026
+
+The approved dedicated Neon project now exists:
+
+- Project ID: `plain-shadow-37430540`.
+- Project name: `YSCMT-Student-Management`.
+- Database: `yscmt_students`.
+- Default branch: `development` (`br-withered-leaf-bgqns6x6`).
+- Application role: `yscmt_student_app` (database-scoped; no table DELETE; audit log UPDATE/DELETE denied).
+- Initial schema and certificate/enrolment integrity refinement are applied and verified.
+
+The proposed server-only environment variable remains `STUDENT_DATABASE_URL`; it has **not** been configured in Vercel. The connection string/password must not be committed to GitHub or sent to browser code. Do not use the owner role for the application. Do not deploy or enable API writes until the Vercel connection is configured and the endpoint implementation and tests are reviewed.
+
+The database is currently an empty development database. The schema does not imply that any real student, course, payment, assessment or certificate records have been migrated.
