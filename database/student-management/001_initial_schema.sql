@@ -39,7 +39,6 @@ CREATE TABLE public.enrolments (
   completed_at timestamptz,
   UNIQUE (student_id, course_id),
   UNIQUE (id, course_id),
-  UNIQUE (id, course_id, student_id),
   CHECK ((status = 'completed' AND completed_at IS NOT NULL) OR (status <> 'completed' AND completed_at IS NULL))
 );
 CREATE INDEX enrolments_student_status_idx ON public.enrolments(student_id, status);
@@ -111,7 +110,7 @@ CREATE TABLE public.certificates (
   issued_by uuid NOT NULL,
   issued_at timestamptz NOT NULL DEFAULT now(),
   revoked_at timestamptz,
-  FOREIGN KEY (enrolment_id, course_id, student_id) REFERENCES public.enrolments(id, course_id, student_id) ON DELETE RESTRICT,
+  FOREIGN KEY (enrolment_id, course_id) REFERENCES public.enrolments(id, course_id) ON DELETE RESTRICT,
   CHECK ((status = 'revoked' AND revoked_at IS NOT NULL) OR (status = 'issued' AND revoked_at IS NULL))
 );
 CREATE INDEX certificates_student_course_idx ON public.certificates(student_id, course_id);
