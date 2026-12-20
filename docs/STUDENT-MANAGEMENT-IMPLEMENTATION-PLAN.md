@@ -32,16 +32,23 @@ Build a new Student Management module inside the existing Central Admin workspac
 - All API routes must verify the bearer session and permissions server-side. Hiding UI controls is not authorization.
 
 ## Proposed API surface
-- `GET/POST/PATCH /api/admin/students`
-- `GET/POST/PATCH /api/admin/courses`
-- `GET/POST/PATCH /api/admin/enrolments`
-- `GET/POST/PATCH /api/admin/attendance`
-- `GET/POST/PATCH /api/admin/assessments`
-- `GET/POST/PATCH /api/admin/certificates`
-- `GET /api/admin/student-payments`
-- `GET /api/admin/student-audit`
 
-These are proposed routes only; they are not yet implemented.
+The project currently routes its server operations through the existing `api/revenue.js` Vercel function and helper modules under `api/_lib/`. The Vercel Hobby build check enforces a maximum of 12 top-level API function files. Do not add a new top-level Student API function unless the hosting limit and deployment plan have first been reviewed.
+
+When implementation is approved, expose the student operations through the existing function using dedicated route identifiers and a separate student-management helper module. The exact public rewrite paths must be defined in `vercel.json` and asserted in `scripts/build-check.js` in the same code change.
+
+Proposed operations:
+- Student profiles: list/create/read/update.
+- Courses: list/create/update/archive.
+- Enrolments: list/create/update status.
+- Attendance: list and record attendance.
+- Assessments: list/create/update and record results.
+- Certificates: list only in the first API release; issuance/revocation requires a separate reviewed workflow.
+- Student payments: read-only verified payment references only.
+- Student audit: read-only audit history.
+
+Every route must validate the existing Central Admin bearer session server-side and require Super Admin for Phase 1. Do not accept role claims from the browser. Do not silently fall back to the Revenue database if the dedicated student database is not configured. See `STUDENT-MANAGEMENT-API-CONTRACT.md` for the detailed contract.
+
 
 ## Data and privacy design
 - Use a dedicated database, separate from Template Store and Revenue databases.
