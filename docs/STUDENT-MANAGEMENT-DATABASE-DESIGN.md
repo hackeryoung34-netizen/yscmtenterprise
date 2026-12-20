@@ -128,3 +128,32 @@ Do not duplicate card or bank details. Initially, expose a read-only view/API ov
 
 ## Approval gate
 Do not provision the database, create credentials, apply this schema, add production environment variables, or deploy until the user has reviewed and explicitly approved the database plan and operational cost/hosting choice.
+
+
+## Additional relational integrity and implementation notes
+
+The following constraints must be included in the reviewed migration or enforced transactionally before any live use:
+
+- Add `unique (id, course_id)` to `enrolments` so dependent records can reference the exact student/course enrolment.
+- Add `enrolment_id uuid not null` to `attendance_records` and reference `enrolments(id)`. The server must verify that the session's `course_id` matches the enrolment's `course_id`; do not allow attendance for a student who is not enrolled in that session's course.
+- Add `enrolment_id uuid not null` to `assessment_results` and reference `enrolments(id)`. The server must verify that the assessment's `course_id` matches the enrolment's `course_id`.
+- For attendance, enforce one record per `(session_id, enrolment_id)`, rather than only `(session_id, student_id)`.
+- For assessment results, enforce one result per `(assessment_id, enrolment_id)`, rather than only `(assessment_id, student_id)`.
+- Validate `score <= assessments.max_score` in a transaction that locks or safely reads the assessment row. A simple CHECK constraint cannot safely compare values in another table.
+- Add a check that `completed_at` is null unless the enrolment status is `completed`, and require a completion timestamp when the status is completed (unless the business explicitly chooses a different workflow).
+- Add checks for certificate revocation consistency: `revoked_at` is present when status is `revoked` and null when status is `issued`.
+- Store timestamps as UTC `timestamptz`; format them for the admin's locale only in the UI.
+- Add indexes for common admin filters: student status/name/email/student number, enrolment student/course/status, session course/start time, attendance session/status, assessment course/status, result assessment/enrolment, and audit created_at/entity.
+- Use case-insensitive uniqueness for student email only if the business confirms email is unique per student. Do not assume a shared family email is invalid.
+- Student number and certificate number generation must be server-side, collision-safe, and documented before implementation. Do not derive identifiers from names, phone numbers, or email addresses.
+
+## Required domain validation
+
+A successful foreign-key check alone is not enough for education workflows. The service layer must also validate that:
+1. An attendance record belongs to an enrolment for the same course as the class session.
+2. An assessment result belongs to an enrolment for the same course as the assessment.
+3. A certificate is issued only for a completed and eligible enrolment, with all required assessments satisfied if the course requires them.
+4. A revoked certificate cannot be re-issued using the same certificate number or verification code.
+5. All state transitions are explicitly allowed; for example, a withdrawn enrolment must not silently become completed.
+
+These notes refine the draft only. They do not create or alter a database, migration, or production record.
