@@ -31,3 +31,30 @@
 ## Current safety boundary
 
 This review changes documentation only. It does not provision a database, migrate or delete data, modify environment variables, merge into `main`, or deploy the application.
+
+## Follow-up source review — 20 December 2026
+
+The feature-branch source was re-read after the initial review.
+
+### Confirmed in source
+
+- The Student Admin Dashboard navigation control is located inside the Central Admin sidebar in `admin/index.html`; it is not added to the public homepage navigation.
+- The student panel is part of the same `/admin/` workspace and is labelled as setup-pending.
+- The browser obtains its admin session from `GET /api/revenue?route=admin-session`. The corresponding server handler calls `centralAdminAuth`.
+- `centralAdminAuth` checks the bearer token with Supabase Auth, then requires an active row in `public.central_admin_roles`.
+- The client shows the student navigation and panel only when the server-verified role is `super_admin`.
+- The Student Management route and student database queries are not yet present in `api/revenue.js`.
+- The public homepage navigation retains its general Admin Portal entry; the Student Admin Dashboard is not a public navigation item.
+
+### Validation not yet completed
+
+- No authenticated browser session was available for an end-to-end click-through of the live admin workspace.
+- The Vercel project API returned 403 in the previous access check, so production deployment status and runtime logs could not be verified.
+- The build-check script was inspected, but it has not been executed against a local checkout in this session.
+- No automated 401/403/Super Admin API tests exist yet for student endpoints because those endpoints have not been implemented.
+
+### Review conclusion
+
+The current feature-branch UI placement and the existing central-admin session gate are consistent with the requested separation. This is a source-level review, not a production verification or security certification. The next implementation milestone remains a separately approved student data source and server API; do not expose create/edit controls or display fabricated student counts before those services exist.
+
+No source code, production configuration, database, or live data was changed during this follow-up review.
