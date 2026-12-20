@@ -79,3 +79,23 @@ Every route must validate the existing Central Admin bearer session server-side 
 - No payment can be manually changed to paid from this module.
 - All mutations have audit entries and validation.
 - No production deployment occurs before explicit approval.
+
+## Progress update — 20 December 2026
+
+The user approved provisioning the dedicated Neon student database and its initial tables. The following foundation is now in place on the feature branch's target development database:
+
+- Neon project `YSCMT-Student-Management` (`plain-shadow-37430540`), region `aws-eu-central-1`, PostgreSQL 18.
+- Database `yscmt_students` on default branch `development` (`br-withered-leaf-bgqns6x6`).
+- Nine education-domain tables, indexes, status checks, foreign keys and enrolment/course integrity constraints.
+- Database-scoped application role `yscmt_student_app`; DELETE is revoked on all tables and audit logs are append-only for this role.
+- SQL migrations are stored under `database/student-management/` for source control and review.
+
+### Remaining implementation gates
+
+1. Confirm student-number format and whether repeat enrolments/retakes must be supported before student records are entered.
+2. Implement the server-only Neon client and Super-Admin-only student API routes using the existing Central Admin authentication.
+3. Add `STUDENT_DATABASE_URL` to the correct Vercel environment only after Vercel project access is restored and the user separately approves that production configuration change.
+4. Add automated API authorization, validation, audit and database-isolation tests.
+5. Review and approve merge/deployment separately.
+
+No production environment variable, live deployment, student data, course records, payment records or student login has been created.
