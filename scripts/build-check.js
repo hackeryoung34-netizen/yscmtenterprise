@@ -12,7 +12,7 @@ function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full);
-    else if (entry.isFile() && full.endsWith(".js")) files.push(full);
+    else if (entry.isFile() && (full.endsWith(".js") || full.endsWith(".mjs"))) files.push(full);
   }
 }
 
