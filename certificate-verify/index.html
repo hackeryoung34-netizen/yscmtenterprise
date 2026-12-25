@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#08213b">
+<title>Verify Certificate | YSCMT Enterprise</title>
+<style>
+:root{--navy:#08213b;--blue:#087fa5;--bg:#f3f6fa;--ink:#152b40;--muted:#6b7c8f;--line:#dce5ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:720px;margin:8vh auto;padding:20px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(20px,5vw,36px);box-shadow:0 8px 30px #0b2b4410}.brand{font-weight:850;letter-spacing:.8px;color:var(--navy)}h1{margin:12px 0 4px;font-size:clamp(25px,5vw,34px)}p{color:var(--muted)}label{display:block;font-size:13px;font-weight:700;margin:18px 0 6px}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:9px;font:inherit;letter-spacing:.5px}button{margin-top:12px;background:var(--navy);color:#fff;border:0;border-radius:9px;padding:12px 18px;font:inherit;font-weight:750;cursor:pointer}.result{margin-top:20px;border:1px solid var(--line);border-radius:10px;padding:16px;display:none}.valid{border-color:#a5d7bd;background:#f2fbf6}.invalid{border-color:#edc0c0;background:#fff7f7}.row{padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row small{display:block;color:var(--muted)}a{color:var(--blue)}footer{text-align:center;font-size:12px;color:var(--muted);margin-top:22px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="card">
+<div class="brand">YSCMT ENTERPRISE</div>
+<h1>Certificate Verification</h1>
+<p>Check whether a YSCMT Enterprise course certificate is authentic and currently valid.</p>
+<form id="verifyForm">
+<label for="verificationCode">Certificate verification code</label>
+<input id="verificationCode" name="code" maxlength="32" minlength="32" autocomplete="off" spellcheck="false" placeholder="Enter the 32-character code" required>
+<button id="verifyButton" type="submit">Verify certificate</button>
+</form>
+<div id="verificationResult" class="result" aria-live="polite"></div>
+</section>
+<footer>© <span id="year"></span> YSCMT Enterprise · Learn. Build. Innovate.</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+$("year").textContent=String(new Date().getFullYear());
+async function verify(code){
+ const result=$("verificationResult"),button=$("verifyButton");
+ button.disabled=true;result.style.display="block";result.className="result";result.textContent="Checking certificate record…";
+ try{
+  const response=await fetch("/api/certificates/verify?code="+encodeURIComponent(code),{cache:"no-store"});
+  const data=await response.json().catch(()=>({error:"Invalid server response."}));
+  if(data.valid&&data.certificate){
+   result.className="result valid";
+   const title=document.createElement("strong");title.textContent="Valid YSCMT certificate";
+   const details=data.certificate;
+   const fields=[["Certificate number",details.certificate_number],["Student",details.full_name],["Student number",details.student_number],["Course",details.course_code+" · "+details.course_title],["Date issued",new Date(details.issued_at).toLocaleDateString()],["Status","Issued and valid"]];
+   result.replaceChildren(title);
+   fields.forEach(([label,value])=>{const row=document.createElement("div");row.className="row";const small=document.createElement("small");small.textContent=label;const valueNode=document.createElement("strong");valueNode.textContent=String(value??"");row.append(small,valueNode);result.append(row);});
+  }else{
+   result.className="result invalid";
+   result.textContent=data.message||data.error||"Certificate could not be verified.";
+  }
+ }catch(error){result.className="result invalid";result.textContent="Certificate verification is temporarily unavailable.";}
+ finally{button.disabled=false;}
+}
+$("verifyForm").addEventListener("submit",event=>{event.preventDefault();verify($("verificationCode").value.trim().toUpperCase());});
+const params=new URLSearchParams(location.search),code=params.get("code");
+if(code){$("verificationCode").value=code;verify(code.toUpperCase());}
+})();
+</script>
+</body>
+</html>
