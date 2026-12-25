@@ -176,7 +176,25 @@
       const card = document.createElement("div"); card.className = "course";
       const title = document.createElement("strong"); title.textContent = course.course_title || "Course";
       const meta = document.createElement("small"); meta.textContent = [course.course_code, course.status, "Attempt " + course.attempt_number].filter(Boolean).join(" · ");
-      card.append(title, meta); list.append(card);
+      card.append(title, meta);
+      const sessions = Array.isArray(course.sessions) ? course.sessions : [];
+      const scheduleHeading = document.createElement("strong"); scheduleHeading.textContent = "Class schedule & attendance"; scheduleHeading.style.marginTop = "12px"; scheduleHeading.style.fontSize = "13px"; card.append(scheduleHeading);
+      if (sessions.length) {
+        sessions.forEach((session) => {
+          const item = document.createElement("div"); item.className = "course";
+          const sessionTitle = document.createElement("strong"); sessionTitle.textContent = session.session_title || "Class session";
+          const when = document.createElement("small");
+          const start = session.starts_at ? new Date(session.starts_at) : null;
+          const end = session.ends_at ? new Date(session.ends_at) : null;
+          when.textContent = (start && Number.isFinite(start.getTime()) ? start.toLocaleString() : "Time to be confirmed") + (end && Number.isFinite(end.getTime()) ? " – " + end.toLocaleString() : "");
+          const attendance = document.createElement("small");
+          attendance.textContent = "Attendance: " + (session.attendance_status || "Not marked yet") + (session.attendance_notes ? " · " + session.attendance_notes : "");
+          item.append(sessionTitle, when, attendance); card.append(item);
+        });
+      } else {
+        const empty = document.createElement("small"); empty.textContent = "No class sessions scheduled yet."; card.append(empty);
+      }
+      list.append(card);
     });
   };
   async function loadDashboard() {
