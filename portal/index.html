@@ -224,7 +224,7 @@
       if(assessment.assessment_type==="quiz"){
         const remaining=Math.max(0,Number(assessment.max_attempts)-Number(assessment.attempts_used||0));
         const attempts=document.createElement("small");attempts.textContent="Attempts used: "+assessment.attempts_used+" / "+assessment.max_attempts;card.append(attempts);
-        if(remaining>0&&assessment.assessment_status==="published"){
+        if(remaining>0&&assessment.assessment_status==="published"&&assessment.enrolment_status==="active"){
           const form=document.createElement("form");form.style.marginTop="12px";
           (assessment.questions||[]).forEach((question,index)=>{
             const field=document.createElement("fieldset");field.style.border="1px solid var(--line)";field.style.borderRadius="9px";field.style.padding="12px";field.style.margin="12px 0";
@@ -249,7 +249,7 @@
           });
           card.append(form);
         }else{
-          const note=document.createElement("small");note.textContent=assessment.assessment_status!=="published"?"This quiz is closed. You can review your latest result.":"You have used all attempts for this quiz.";card.append(note);
+          const note=document.createElement("small");note.textContent=assessment.enrolment_status!=="active"?"This course enrolment is completed. New quiz attempts are disabled.":assessment.assessment_status!=="published"?"This quiz is closed. You can review your latest result.":"You have used all attempts for this quiz.";card.append(note);
         }
       }else{
         const note=document.createElement("small");note.textContent="This assessment is graded by the Academy. Follow the submission instructions provided by your instructor.";card.append(note);
