@@ -143,6 +143,30 @@
     {
       "source": "/api/admin/student-attendance",
       "destination": "/api/revenue?route=admin-student-attendance"
+    },
+    {
+      "source": "/api/admin/student-assessments",
+      "destination": "/api/revenue?route=admin-student-assessments"
+    },
+    {
+      "source": "/api/admin/student-results",
+      "destination": "/api/revenue?route=admin-student-results"
+    },
+    {
+      "source": "/api/admin/student-certificates",
+      "destination": "/api/revenue?route=admin-student-certificates"
+    },
+    {
+      "source": "/api/student/assessments",
+      "destination": "/api/revenue?route=student-assessments"
+    },
+    {
+      "source": "/api/student/quiz-submit",
+      "destination": "/api/revenue?route=student-quiz-submit"
+    },
+    {
+      "source": "/api/certificates/verify",
+      "destination": "/api/revenue?route=certificate-verify"
     }
   ]
 }
