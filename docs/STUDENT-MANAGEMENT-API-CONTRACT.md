@@ -18,7 +18,7 @@ When implementation is approved, expose the student operations through the exist
 
 ## 3. Database isolation
 
-- Use a dedicated Neon PostgreSQL database and a server-only connection variable named `STUDENT_DATABASE_URL` (name proposed; not configured).
+- Use a dedicated Neon PostgreSQL database and a server-only connection variable named `STUDENT_DATABASE_URL`; it is configured in Vercel as a sensitive Production-only variable and points to the dedicated Neon production branch.
 - Do not reuse the Revenue database, Template Store data, or any legacy Hatchable data.
 - The database client must be created in a server-only module. Never expose the connection string or database credentials to HTML, browser JavaScript, logs, or API responses.
 - If `STUDENT_DATABASE_URL` is missing, return a safe `503` configuration response. Do not silently fall back to the Revenue database.
@@ -103,7 +103,7 @@ The approved dedicated Neon project now exists:
 - Application role: `yscmt_student_app` (database-scoped; no table DELETE; audit log UPDATE/DELETE denied).
 - Initial schema and certificate/enrolment integrity refinement are applied and verified.
 
-The proposed server-only environment variable remains `STUDENT_DATABASE_URL`; it has **not** been configured in Vercel. The connection string/password must not be committed to GitHub or sent to browser code. Do not use the owner role for the application. Do not deploy or enable API writes until the Vercel connection is configured and the endpoint implementation and tests are reviewed.
+The server-only environment variable `STUDENT_DATABASE_URL` is configured in Vercel as a sensitive Production-only variable; it points to the dedicated Neon production branch and must never be exposed to browser code or committed. The connection string/password must not be committed to GitHub or sent to browser code. Do not use the owner role for the application. Do not deploy or enable API writes until the Vercel connection is configured and the endpoint implementation and tests are reviewed.
 
 The database is currently an empty development database. The schema does not imply that any real student, course, payment, assessment or certificate records have been migrated.
 
@@ -120,7 +120,7 @@ The first student-profile API slice is now implemented on `feature/student-manag
 - Create/update statements append an audit event in the same PostgreSQL statement. Responses are marked `no-store`.
 - The route reuses `api/revenue.js`; no new top-level Vercel function was added.
 
-This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The user confirmed on 25 December 2026 that students may repeat a course. Migration `004_course_retake_support.sql` has been applied and verified on the Neon development branch. The student-number format still requires confirmation before real onboarding.
+The first academic-management slice now implements course and enrolment list/create/update endpoints and connects them to the Student Admin Dashboard. Attendance, assessments, certificate workflows and verified-payment read-only integration remain future work. The production environment variable is configured, but the feature branch has not been merged or deployed. The user confirmed on 25 December 2026 that students may repeat a course. Migration `004_course_retake_support.sql` has been applied and verified on the Neon development branch. The student-number format still requires confirmation before real onboarding.
 
 
 ## Retake policy confirmed — 25 December 2026
@@ -140,3 +140,16 @@ Migration `004_course_retake_support.sql` was applied in one transaction to Neon
 - Existing enrolment count remains zero; no student records were created or changed.
 
 The migration was applied only to development. No production environment variable, merge or deployment was changed.
+
+
+## Production preparation and academic APIs — 25 December 2026
+
+- Neon production branch `br-dark-mouse-bg6x7ew2` was created from the reviewed development branch.
+- Vercel project `yscmtenterprise` has a sensitive `STUDENT_DATABASE_URL` variable scoped to Production only, using the `yscmt_student_app` database role.
+- `GET/POST/PATCH /api/admin/student-courses` supports course listing, creation, title/description updates and draft/active/archive status changes.
+- `GET/POST/PATCH /api/admin/student-enrolments` supports enrolment listing, creation and safe status progression. The database assigns sequential retake attempt numbers.
+- Both API families require the existing verified Central Admin bearer session and Super Admin role; mutations are audit logged and responses are no-store.
+- The dashboard now includes course creation/archiving and enrolment creation/status progression. It does not import course prices or product records from Template Store.
+- Attendance, assessments, certificate issuance/verification and payment integration remain outside this release slice.
+
+The production branch is empty of real student/course data. No production deployment has been triggered yet; merge/release requires successful latest preview checks and a final smoke test.
