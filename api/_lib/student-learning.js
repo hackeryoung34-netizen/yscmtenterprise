@@ -26,7 +26,7 @@ async function studentAssessments(req,res){
     if(access.error)return send(res,access.status,{error:access.error});
     const rows=await access.sql\`select coalesce(json_agg(json_build_object(
       'assessment_id',a.id,'enrolment_id',e.id,'course_code',c.course_code,'course_title',c.title,
-      'title',a.title,'assessment_type',a.assessment_type,'max_score',a.max_score,
+      'title',a.title,'assessment_type',a.assessment_type,'assessment_status',a.status,'max_score',a.max_score,
       'passing_score',a.passing_score,'max_attempts',a.max_attempts,'time_limit_minutes',a.time_limit_minutes,
       'attempts_used',(select count(*)::int from public.quiz_attempts qa where qa.assessment_id=a.id and qa.enrolment_id=e.id),
       'latest_result',(select json_build_object('score',r.score,'feedback',r.feedback,'graded_at',r.graded_at) from public.assessment_results r where r.assessment_id=a.id and r.enrolment_id=e.id),
@@ -37,7 +37,7 @@ async function studentAssessments(req,res){
       ) order by q.position) from public.assessment_questions q where q.assessment_id=a.id),'[]'::json) else '[]'::json end
     ) order by a.created_at desc),'[]'::json) as assessments
     from public.enrolments e join public.courses c on c.id=e.course_id
-    join public.assessments a on a.course_id=e.course_id and a.status='published'
+    join public.assessments a on a.course_id=e.course_id and a.status in ('published','closed')
     where e.student_id=\${access.student.id}::uuid and e.status='active'\`;
     const certificates=await access.sql\`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
       from public.certificates where student_id=\${access.student.id}::uuid order by issued_at desc\`;
