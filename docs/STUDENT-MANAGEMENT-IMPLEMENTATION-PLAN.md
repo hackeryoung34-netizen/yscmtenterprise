@@ -113,9 +113,14 @@ The first Student Admin Dashboard implementation slice has been added to `featur
 
 **Not yet complete:** course and enrolment management, attendance, assessments, certificate workflows, verified-payment read-only integration, and full automated API tests. The Vercel preview build is pending at the time of this update. No production environment variable has been configured and no merge to `main` or production deployment has been performed.
 
-The user confirmed that a student may repeat a course. Migration `004_course_retake_support.sql` has been prepared on the feature branch but not applied to Neon. It assigns each enrolment a distinct attempt number and preserves enrolment-specific attendance/results/certificates. The final student-number format remains to be confirmed before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
+The user confirmed that a student may repeat a course. Migration `004_course_retake_support.sql` has been applied and verified on the Neon development branch. It assigns each enrolment a distinct attempt number and preserves enrolment-specific attendance/results/certificates. The final student-number format remains to be confirmed before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
 
 
 ## Progress update — retake policy confirmed
 
 The user confirmed that students may repeat the same course. A development migration has been prepared at `database/student-management/004_course_retake_support.sql` on `feature/student-management-admin`. It backfills attempt numbers for any existing rows, removes the previous one-enrolment-per-course restriction, adds uniqueness for each attempt, and uses a transaction-scoped advisory lock to allocate sequential attempts safely under concurrent inserts. The migration has not been run against Neon; explicit approval is required before applying this constraint-changing migration.
+
+
+## Progress update — retake migration applied
+
+Migration `004_course_retake_support.sql` was successfully applied transactionally to the dedicated Neon development database. The old one-course-per-student uniqueness rule is replaced by a unique attempt number per student/course, with a database trigger allocating sequential attempts safely. Schema and application-role privileges were verified; the enrolment table remains empty. Production has not been touched.
