@@ -551,6 +551,37 @@ async function health(req,res){
   result.ok=result.postgres==="ok"&&result.object_storage==="ok";
   return send(res,result.ok?200:503,result);
 }
+async function studentMe(req,res){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  try{
+    const [{auth},{fromNodeHeaders}]=await Promise.all([
+      import("./_lib/student-auth.mjs"),
+      import("better-auth/node")
+    ]);
+    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
+    if(!session||!session.user)return send(res,401,{error:"Please sign in to your Student Portal account."});
+    if(session.user.emailVerified!==true)return send(res,403,{error:"Verify your email address before opening your Student Dashboard."});
+    const sql=getStudentSql();
+    const rows=await sql`select s.id::text as id,s.student_number,s.full_name,s.email,s.status,
+      coalesce((select json_agg(json_build_object(
+        'course_code',c.course_code,
+        'course_title',c.title,
+        'status',e.status,
+        'attempt_number',e.attempt_number,
+        'enrolled_at',e.enrolled_at
+      ) order by e.enrolled_at desc) from public.enrolments e
+        join public.courses c on c.id=e.course_id
+        where e.student_id=s.id),'[]'::json) as enrolments
+      from public.students s
+      where s.auth_user_id=${session.user.id}::uuid and s.status='active'
+      limit 1`;
+    if(!rows[0])return send(res,403,{error:"This account is not linked to an active YSCMT student record. Please contact the Academy."});
+    return send(res,200,{student:rows[0]});
+  }catch(error){
+    console.error("[YSCMT Student Portal profile]",error&&error.message?error.message:"Profile unavailable");
+    return send(res,503,{error:"Your Student Dashboard is temporarily unavailable."});
+  }
+}
 async function academyCourses(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   try{
@@ -592,6 +623,7 @@ module.exports=async function handler(req,res){
     if(route==="admin-activity")return await centralAdminActivity(req,res,getRevenueSql());
     if(route==="admin-session")return await adminSession(req,res,getRevenueSql());
     if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());
+    if(route==="student-me")return await studentMe(req,res);
     if(route==="academy-courses")return await academyCourses(req,res);
     if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="admin-student-courses"||route==="admin-student-enrolments")return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
