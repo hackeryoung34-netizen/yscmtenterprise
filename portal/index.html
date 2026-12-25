@@ -144,7 +144,7 @@
     if (password !== $("confirmPassword").value) return showMessage(notice, "The passwords do not match.", "error");
     const button = $("signUpForm").querySelector("button[type=submit]"); button.disabled = true;
     try {
-      await request("/api/auth/sign-up/email", { name: $("fullName").value.trim(), email: $("registerEmail").value.trim(), password, callbackURL: window.location.origin + "/portal/" });
+      await request("/api/auth/sign-up/email", { name: $("fullName").value.trim(), email: $("registerEmail").value.trim(), password, callbackURL: window.location.origin + "/portal/?verified=1" });
       showMessage(notice, "Registration received. Check your email and open the verification link before signing in.", "success");
       setTab("signin");
       $("loginEmail").value = $("registerEmail").value.trim();
