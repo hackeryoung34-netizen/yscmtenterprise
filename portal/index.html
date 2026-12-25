@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Student Portal | YSCMT Enterprise</title>
+  <meta name="description" content="Secure YSCMT Enterprise Student Portal sign-in and learning dashboard.">
+  <style>
+    :root{color-scheme:light;--ink:#152238;--muted:#64748b;--line:#e2e8f0;--blue:#174ea6;--blue2:#0b3478;--paper:#f4f7fb;--green:#16794b}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+    .top{background:#fff;border-bottom:1px solid var(--line)}.topin{max-width:1100px;margin:auto;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+    .brand{font-weight:800;letter-spacing:.04em;color:var(--blue2)}.brand small{display:block;color:var(--muted);font-weight:500;letter-spacing:0}
+    .wrap{max-width:1100px;margin:42px auto;padding:0 22px;display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:start}
+    .intro{padding:28px 8px}.eyebrow{color:var(--blue);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+    h1{font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.04em;margin:14px 0}
+    .intro p{color:var(--muted);max-width:520px;font-size:17px}
+    .points{display:grid;gap:13px;margin-top:28px}.point{display:flex;gap:12px;align-items:flex-start}.dot{width:28px;height:28px;border-radius:9px;background:#e3edff;color:var(--blue);display:grid;place-items:center;font-weight:800;flex:none}
+    .panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 14px 40px rgba(21,34,56,.06)}
+    .tabs{display:flex;gap:6px;padding:5px;background:#f1f5f9;border-radius:12px;margin-bottom:22px}.tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}.tabs button[aria-selected=true]{background:#fff;color:var(--blue2);box-shadow:0 1px 4px #0f172a14}
+    h2{margin:0 0 6px;font-size:23px;letter-spacing:-.02em}.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+    label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px}
+    input{width:100%;padding:12px 13px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;color:var(--ink);background:#fff}
+    input:focus{outline:3px solid #dbeafe;border-color:#5488d8}
+    .btn{width:100%;border:0;border-radius:10px;background:var(--blue);color:white;font:inherit;font-weight:750;padding:13px 16px;margin-top:18px;cursor:pointer}.btn:hover{background:var(--blue2)}.btn:disabled{opacity:.6;cursor:wait}
+    .linkbtn{border:0;background:none;padding:8px 0;color:var(--blue);font:inherit;cursor:pointer}
+    .notice{display:none;padding:12px 14px;border-radius:10px;background:#eff6ff;color:#1e40af;margin:0 0 16px;font-size:14px}.notice.error{background:#fff1f2;color:#9f1239}.notice.success{background:#ecfdf5;color:#166534}
+    .rules{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin:10px 0;color:var(--muted);font-size:12px}.rule::before{content:"○";margin-right:6px}.rule.ok{color:var(--green)}.rule.ok::before{content:"✓";font-weight:900}
+    .small{font-size:12px;color:var(--muted);margin-top:12px}.hidden{display:none!important}
+    .dashboard-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.pill{font-size:11px;font-weight:800;border-radius:999px;padding:5px 9px;background:#e8f0fe;color:var(--blue)}
+    .profile{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.stat{padding:14px;border:1px solid var(--line);border-radius:12px}.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.stat strong{display:block;margin-top:4px;overflow-wrap:anywhere}
+    .course{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px}.course strong{display:block}.course small{color:var(--muted)}
+    footer{max-width:1100px;margin:0 auto;padding:10px 22px 36px;color:var(--muted);font-size:12px}
+    @media(max-width:800px){.wrap{grid-template-columns:1fr;margin:22px auto;gap:12px}.intro{padding:12px 2px}.intro p{font-size:15px}.points{grid-template-columns:1fr 1fr}.panel{padding:21px}.topin{padding:14px 18px}}
+    @media(max-width:430px){.points{grid-template-columns:1fr}.profile{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="topin"><div class="brand">YSCMT ENTERPRISE<small>Learn. Build. Innovate.</small></div><a href="/">Main Website ↗</a></div></header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="eyebrow">Student Learning Portal</div>
+      <h1>Your learning journey, in one place.</h1>
+      <p>Access your courses, track enrolment and keep your learning progress organised through the YSCMT Student Portal.</p>
+      <div class="points">
+        <div class="point"><span class="dot">1</span><span><strong>Secure student access</strong><br><small class="small">Your account is linked to your Academy student record.</small></span></div>
+        <div class="point"><span class="dot">2</span><span><strong>Course overview</strong><br><small class="small">See your active and completed enrolments.</small></span></div>
+        <div class="point"><span class="dot">3</span><span><strong>Private dashboard</strong><br><small class="small">Only your own student information is shown.</small></span></div>
+      </div>
+    </section>
+    <section class="panel" aria-live="polite">
+      <div id="authPanel">
+        <div class="tabs" role="tablist" aria-label="Student account">
+          <button type="button" id="tabSignIn" aria-selected="true">Sign in</button>
+          <button type="button" id="tabSignUp" aria-selected="false">Create account</button>
+        </div>
+        <div id="notice" class="notice" role="status"></div>
+        <form id="signInForm">
+          <h2>Welcome back</h2><p class="sub">Sign in to continue to your Student Dashboard.</p>
+          <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="email" required maxlength="254">
+          <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+          <button class="btn" type="submit">Sign in securely</button>
+          <button class="linkbtn" type="button" id="forgotLink">Forgot your password?</button>
+        </form>
+        <form id="signUpForm" class="hidden">
+          <h2>Create your account</h2><p class="sub">Your Academy record must already exist before you register.</p>
+          <label for="fullName">Full name</label><input id="fullName" type="text" autocomplete="name" required minlength="2" maxlength="160">
+          <label for="registerEmail">Student email address</label><input id="registerEmail" type="email" autocomplete="email" required maxlength="254">
+          <label for="registerPassword">Create password</label><input id="registerPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="100">
+          <div class="rules" aria-live="polite">
+            <span class="rule" id="rLength">12–100 characters</span><span class="rule" id="rUpper">Uppercase letter</span>
+            <span class="rule" id="rLower">Lowercase letter</span><span class="rule" id="rNumber">Number</span>
+            <span class="rule" id="rSpecial">Special character</span>
+          </div>
+          <label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="100">
+          <button class="btn" type="submit">Create student account</button>
+          <p class="small">After registration, check your email and verify it before signing in. If your student record has not been created by the Academy, contact YSCMT.</p>
+        </form>
+        <form id="forgotForm" class="hidden">
+          <h2>Reset your password</h2><p class="sub">We will send a secure reset link if an account exists for this email.</p>
+          <label for="forgotEmail">Email address</label><input id="forgotEmail" type="email" autocomplete="email" required maxlength="254">
+          <button class="btn" type="submit">Send reset link</button>
+          <button class="linkbtn" type="button" id="backToSignIn">Back to sign in</button>
+        </form>
+      </div>
+      <div id="dashboard" class="hidden">
+        <div class="dashboard-head"><div><h2>Student Dashboard</h2><p class="sub">Your private learning overview.</p></div><span class="pill">STUDENT</span></div>
+        <div id="profileNotice" class="notice"></div>
+        <div class="profile">
+          <div class="stat"><small>Student name</small><strong id="studentName">—</strong></div>
+          <div class="stat"><small>Student number</small><strong id="studentNumber">—</strong></div>
+          <div class="stat"><small>Email</small><strong id="studentEmail">—</strong></div>
+          <div class="stat"><small>Account status</small><strong id="studentStatus">—</strong></div>
+        </div>
+        <h3>My course enrolments</h3><div id="courseList"><p class="sub">Loading your courses…</p></div>
+        <button class="btn" type="button" id="signOut">Sign out</button>
+      </div>
+    </section>
+  </main>
+  <footer>© <span id="year"></span> YSCMT Enterprise. Student information is protected and accessible only after authentication.</footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const notice = $("notice");
+  const profileNotice = $("profileNotice");
+  const showMessage = (element, text, type = "") => { element.textContent = text; element.className = "notice" + (type ? " " + type : ""); element.style.display = "block"; };
+  const hideMessage = (element) => { element.style.display = "none"; };
+  const request = async (path, body) => {
+    const response = await fetch(path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok) throw new Error(data.message || data.error || data.statusText || "The request could not be completed.");
+    return data;
+  };
+  const setTab = (tab) => {
+    $("signInForm").classList.toggle("hidden", tab !== "signin");
+    $("signUpForm").classList.toggle("hidden", tab !== "signup");
+    $("forgotForm").classList.add("hidden");
+    $("tabSignIn").setAttribute("aria-selected", String(tab === "signin"));
+    $("tabSignUp").setAttribute("aria-selected", String(tab === "signup"));
+    hideMessage(notice);
+  };
+  $("tabSignIn").addEventListener("click", () => setTab("signin"));
+  $("tabSignUp").addEventListener("click", () => setTab("signup"));
+  $("forgotLink").addEventListener("click", () => { $("signInForm").classList.add("hidden"); $("signUpForm").classList.add("hidden"); $("forgotForm").classList.remove("hidden"); hideMessage(notice); });
+  $("backToSignIn").addEventListener("click", () => setTab("signin"));
+  const passwordChecks = (value) => ({
+    rLength: value.length >= 12 && value.length <= 100,
+    rUpper: /[A-Z]/.test(value),
+    rLower: /[a-z]/.test(value),
+    rNumber: /[0-9]/.test(value),
+    rSpecial: /[^A-Za-z0-9]/.test(value)
+  });
+  $("registerPassword").addEventListener("input", (event) => {
+    const checks = passwordChecks(event.target.value);
+    Object.entries(checks).forEach(([id, ok]) => $(id).classList.toggle("ok", ok));
+  });
+  $("signUpForm").addEventListener("submit", async (event) => {
+    event.preventDefault(); hideMessage(notice);
+    const password = $("registerPassword").value;
+    const checks = Object.values(passwordChecks(password));
+    if (!checks.every(Boolean)) return showMessage(notice, "Please meet every password requirement.", "error");
+    if (password !== $("confirmPassword").value) return showMessage(notice, "The passwords do not match.", "error");
+    const button = $("signUpForm").querySelector("button[type=submit]"); button.disabled = true;
+    try {
+      await request("/api/auth/sign-up/email", { name: $("fullName").value.trim(), email: $("registerEmail").value.trim(), password, callbackURL: window.location.origin + "/portal/" });
+      showMessage(notice, "Registration received. Check your email and open the verification link before signing in.", "success");
+      setTab("signin");
+      $("loginEmail").value = $("registerEmail").value.trim();
+    } catch (error) { showMessage(notice, error.message, "error"); }
+    finally { button.disabled = false; }
+  });
+  $("signInForm").addEventListener("submit", async (event) => {
+    event.preventDefault(); hideMessage(notice);
+    const button = $("signInForm").querySelector("button[type=submit]"); button.disabled = true;
+    try {
+      await request("/api/auth/sign-in/email", { email: $("loginEmail").value.trim(), password: $("loginPassword").value, callbackURL: window.location.origin + "/portal/" });
+      await loadDashboard();
+    } catch (error) { showMessage(notice, error.message + " If you have not verified your email, open the verification message sent by YSCMT.", "error"); }
+    finally { button.disabled = false; }
+  });
+  $("forgotForm").addEventListener("submit", async (event) => {
+    event.preventDefault(); hideMessage(notice);
+    const button = $("forgotForm").querySelector("button[type=submit]"); button.disabled = true;
+    try {
+      await request("/api/auth/request-password-reset", { email: $("forgotEmail").value.trim(), redirectTo: window.location.origin + "/portal/reset-password.html" });
+      showMessage(notice, "If the account is registered, a password reset email will be sent.", "success");
+    } catch (error) { showMessage(notice, error.message, "error"); }
+    finally { button.disabled = false; }
+  });
+  const renderCourses = (courses) => {
+    const list = $("courseList"); list.replaceChildren();
+    if (!Array.isArray(courses) || courses.length === 0) { const p = document.createElement("p"); p.className = "sub"; p.textContent = "No course enrolments are linked to your student record yet."; list.append(p); return; }
+    courses.forEach((course) => {
+      const card = document.createElement("div"); card.className = "course";
+      const title = document.createElement("strong"); title.textContent = course.course_title || "Course";
+      const meta = document.createElement("small"); meta.textContent = [course.course_code, course.status, "Attempt " + course.attempt_number].filter(Boolean).join(" · ");
+      card.append(title, meta); list.append(card);
+    });
+  };
+  async function loadDashboard() {
+    try {
+      const profile = await request("/api/student/me");
+      $("studentName").textContent = profile.student.full_name || "—";
+      $("studentNumber").textContent = profile.student.student_number || "—";
+      $("studentEmail").textContent = profile.student.email || "—";
+      $("studentStatus").textContent = profile.student.status || "—";
+      renderCourses(profile.student.enrolments);
+      $("authPanel").classList.add("hidden"); $("dashboard").classList.remove("hidden");
+    } catch (error) {
+      $("authPanel").classList.remove("hidden"); $("dashboard").classList.add("hidden");
+      showMessage(notice, error.message, "error");
+    }
+  }
+  $("signOut").addEventListener("click", async () => {
+    try { await request("/api/auth/sign-out", {}); window.location.reload(); }
+    catch (error) { showMessage(profileNotice, error.message, "error"); }
+  });
+  async function init() {
+    $("year").textContent = String(new Date().getFullYear());
+    if (new URLSearchParams(window.location.search).get("verified") === "1") showMessage(notice, "Your email has been verified. You can now sign in.", "success");
+    try {
+      const session = await request("/api/auth/get-session");
+      if (session && session.user) await loadDashboard();
+    } catch {}
+  }
+  init();
+})();
+</script>
+</body>
+</html>
