@@ -115,6 +115,18 @@
     {
       "source": "/api/events-sponsorship",
       "destination": "/api/revenue?route=events"
+    },
+    {
+      "source": "/api/admin/students",
+      "destination": "/api/revenue?route=admin-students"
+    },
+    {
+      "source": "/api/admin/student-courses",
+      "destination": "/api/revenue?route=admin-student-courses"
+    },
+    {
+      "source": "/api/admin/student-enrolments",
+      "destination": "/api/revenue?route=admin-student-enrolments"
     }
   ]
 }

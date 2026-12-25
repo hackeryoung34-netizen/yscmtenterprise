@@ -16,6 +16,22 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.section-head h2{font-size:17px;margin:0;color:var(--navy)}.module{display:none}.module.active{display:block}.frame-wrap{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:72vh}.framebar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12px;color:#597084}.framebar a{color:var(--blue);font-weight:700}.frame{display:block;width:100%;height:calc(100vh - 190px);min-height:650px;border:0;background:white}.notice{padding:14px 16px;border:1px solid #f0dba9;background:#fff9e9;border-radius:10px;color:#70531b;font-size:12px;margin-bottom:17px}.login{max-width:560px;margin:10vh auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 45px #08213b12}.login h1{font-size:25px}.login p{color:var(--muted)}.login a{display:inline-block;margin-top:10px;padding:11px 16px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700}.error{color:#a12727!important}
 @media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:205px minmax(0,1fr)}}
 @media(max-width:680px){.top{padding:0 13px}.user{display:none}.layout{display:block}aside{padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}.side-label,.aside-note{display:none}.nav{display:flex;min-width:max-content}.nav button{width:auto;white-space:nowrap;padding:9px 11px;font-size:12px}.nav .ico{width:auto}.grid{grid-template-columns:1fr}main{padding:20px 13px}.heading{display:block}.status{margin-top:12px}.frame{height:75vh;min-height:560px}.frame-wrap{min-height:75vh}}
+
+/* STUDENT ADMIN DASHBOARD */
+.student-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.student-overview-item{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.student-overview-item .mini-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border-radius:9px;background:#edf5f8;color:#17617b;font-size:15px}
+.student-overview-item strong{display:block;color:var(--navy);font-size:12px}
+.student-overview-item small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.student-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.student-card{padding:15px;border-radius:11px;box-shadow:0 3px 12px #0b2b4408}
+.student-card .icon{width:32px;height:32px;margin-bottom:10px;font-size:16px}
+.student-card h3{font-size:13px;margin-bottom:5px}
+.student-card p{font-size:11px;line-height:1.55;min-height:0;margin-bottom:11px}
+.student-card .status{padding:6px 9px;font-size:10px;white-space:normal}
+.student-card .status:before{content:"";width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#c18a2a}
+@media(max-width:950px){.student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.student-overview{grid-template-columns:1fr;gap:8px}.student-overview-item{padding:10px 12px}.student-grid{grid-template-columns:1fr}.student-card{padding:14px}}
 </style>
 </head>
 <body>
@@ -25,6 +41,7 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 <aside><div class="side-label">WORKSPACE</div><nav class="nav" aria-label="Admin sections">
 <button class="active" data-view="overview"><span class="ico">▦</span>Overview</button>
 <button class="superadmin-only" data-view="staff"><span class="ico">♙</span>Staff & Permissions</button>
+<button class="superadmin-only" data-view="students"><span class="ico">♙</span>Student Admin Dashboard</button>
 <button data-view="reports"><span class="ico">▥</span>Revenue Reports</button>
 <button class="superadmin-only" data-view="activity"><span class="ico">◷</span>Activity History</button>
 <button class="superadmin-only" data-view="settings"><span class="ico">⚙</span>System Settings</button>
@@ -50,6 +67,49 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 </div>
 </section>
 <section id="view-staff" class="module superadmin-only"><div class="heading"><div><div class="eyebrow">ACCESS CONTROL</div><h1>Staff & Permissions</h1><p class="sub">Add existing Supabase users and assign limited YSCMT roles. Every change is recorded.</p></div></div><div class="notice">Staff must already have a Supabase account. Enter their Supabase User ID. Staff account validation requires SUPABASE_SERVICE_ROLE_KEY in Vercel Production.</div><div class="card" style="max-width:720px;margin-bottom:16px"><h3>Add staff member</h3><form id="staffForm" style="display:grid;gap:10px"><label>Supabase User ID<input id="staffUserId" required maxlength="36" autocomplete="off" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>Role<select id="staffRole" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="finance">Finance (full finance access)</option><option value="finance_manager">Finance Manager</option><option value="finance_approver">Finance Approver</option><option value="payment_recorder">Payment Recorder</option><option value="content_manager">Content Manager</option><option value="support_staff">Support Staff</option></select></label><button class="open" type="submit">Add staff member</button><p id="staffMessage" aria-live="polite"></p></form></div><div class="card" style="max-width:900px;margin-bottom:16px"><h3>Role permission guide</h3><p style="font-size:12px;color:var(--muted)">These are the built-in permissions assigned when a staff role is created or changed. Existing staff accounts are not modified by this guide.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Role</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Access</th></tr></thead><tbody><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Finance Manager</td><td style="padding:9px;border-bottom:1px solid var(--line)">Create invoices, record expenses, submit settlement requests and manage customer finance follow-ups; cannot approve or pay own requests</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Finance Approver</td><td style="padding:9px;border-bottom:1px solid var(--line)">Review and approve or reject settlement requests; cannot create requests or record payouts</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Payment Recorder</td><td style="padding:9px;border-bottom:1px solid var(--line)">Record completed payouts only after independent approval; cannot request or approve settlements</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Content Manager</td><td style="padding:9px;border-bottom:1px solid var(--line)">Business Directory and Job Ads management, Template Store management, homepage content publishing</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Support Staff</td><td style="padding:9px;border-bottom:1px solid var(--line)">Live chat reading/replies and limited order lookup</td></tr><tr><td style="padding:9px">Super Admin</td><td style="padding:9px">Full Central Admin access; protected from role assignment in this staff form</td></tr></tbody></table></div></div><div class="card"><div class="section-head"><h2>Current staff access</h2><button class="open" id="refreshStaff" type="button">Refresh</button></div><div id="staffList">Loading staff access…</div></div></section>
+<section id="view-students" class="module superadmin-only">
+<div class="heading"><div><div class="eyebrow">EDUCATION OPERATIONS</div><h1>Student Admin Dashboard</h1><p class="sub">Register students and manage their profile details from the protected Central Admin workspace.</p></div><span class="status" id="studentConnection">Checking student database…</span></div>
+<div class="notice" id="studentNotice" role="status">Student records are stored separately from Revenue and Template Store data. Only the Super Admin can access this workspace.</div>
+<div class="student-overview" aria-label="Student dashboard status">
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">♙</span><span><strong id="studentCount">—</strong><small>Student profiles</small></span></div>
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">♙</span><span><strong>Super Admin</strong><small>Server-verified access</small></span></div>
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">◷</span><span><strong>Audit enabled</strong><small>Profile changes recorded</small></span></div>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Register a student</h2><span class="status">Profile only · no student login</span></div>
+<form id="studentCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Full name<input id="studentFullName" name="full_name" maxlength="160" required autocomplete="name" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Email (optional)<input id="studentEmail" name="email" type="email" maxlength="254" autocomplete="email" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Phone (optional)<input id="studentPhone" name="phone" type="tel" maxlength="32" autocomplete="tel" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="studentCreateButton" type="submit">Register student</button><span id="studentFormMessage" class="muted" aria-live="polite"></span></div>
+</form>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Course Management</h2><span class="status">Academic catalogue · separate from Template Store</span></div>
+<form id="courseCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Course code<input id="courseCode" required maxlength="40" placeholder="e.g. CS101" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Course title<input id="courseTitle" required maxlength="180" placeholder="Course title" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Description<input id="courseDescription" maxlength="5000" placeholder="Optional course summary" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="courseCreateButton" type="submit">Create course</button><span id="courseFormMessage" aria-live="polite"></span></div>
+</form>
+<div id="courseList" style="margin-top:16px" aria-live="polite">Loading courses…</div>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Enrolment Management</h2><span class="status">Retakes supported · each attempt tracked separately</span></div>
+<form id="enrolmentCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Student<select id="enrolStudent" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose student</option></select></label>
+<label style="font-size:12px;font-weight:700">Active course<select id="enrolCourse" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose course</option></select></label>
+<label style="font-size:12px;font-weight:700">Initial status<select id="enrolStatus" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="pending">Pending</option><option value="active">Active</option></select></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="enrolCreateButton" type="submit">Create enrolment</button><span id="enrolFormMessage" aria-live="polite"></span></div>
+</form>
+<div id="enrolmentList" style="margin-top:16px" aria-live="polite">Loading enrolments…</div>
+</div>
+<div class="card">
+<div class="section-head"><h2>Student records</h2><button class="open" id="refreshStudents" type="button">Refresh records</button></div>
+<div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px"><input id="studentSearch" type="search" placeholder="Search name, email or student number" style="flex:1;min-width:220px;padding:10px;border:1px solid var(--line);border-radius:8px"><select id="studentStatusFilter" style="padding:10px;border:1px solid var(--line);border-radius:8px"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select><button class="open" id="searchStudents" type="button">Search</button></div>
+<div id="studentList" aria-live="polite">Student records will appear here after the database connection is configured.</div>
+</div>
+</section>
 <section id="view-content" class="module"><div class="heading"><div><div class="eyebrow">PUBLISHING WORKSPACE</div><h1>Website Content</h1><p class="sub">Edit the homepage banner, messaging and call-to-action. Drafts stay private; publishing updates the public homepage.</p></div><span class="status">Homepage CMS</span></div><div class="notice">Only plain text and a same-page CTA link are accepted here. This editor does not change website navigation, code, prices or other pages.</div><details style="border:1px solid var(--line);border-radius:10px;padding:13px"><summary style="font-weight:750;cursor:pointer">Hero slider — edit all 3 slides</summary><p style="font-size:12px;color:var(--muted);margin:8px 0">Edit the JSON fields. Keep exactly 3 slides; links should be section anchors, except the second button may use a mailto link.</p><textarea id="cmsHeroSlides" rows="17" spellcheck="false" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace"></textarea></details>
 <details style="border:1px solid var(--line);border-radius:10px;padding:13px"><summary style="font-weight:750;cursor:pointer">Homepage service cards — edit all 4</summary><p style="font-size:12px;color:var(--muted);margin:8px 0">Each card has a title and description. Keep exactly 4 items.</p><textarea id="cmsServices" rows="12" spellcheck="false" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace"></textarea></details>
 <details style="border:1px solid var(--line);border-radius:10px;padding:13px"><summary style="font-weight:750;cursor:pointer">Gallery photos — edit image paths and captions</summary><p style="font-size:12px;color:var(--muted);margin:8px 0">Use existing local files under /images/ with jpg, jpeg, png or webp extensions. Keep exactly 2 items.</p><textarea id="cmsGalleryImages" rows="9" spellcheck="false" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace"></textarea></details><form id="contentForm" class="card" style="max-width:850px;display:grid;gap:12px"><label>Banner kicker<input id="cmsKicker" maxlength="120" required value="Empowering People Through Technology" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>Tagline<input id="cmsTagline" maxlength="120" required value="Learn. Build. Innovate." style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>Homepage description<textarea id="cmsDescription" maxlength="500" required rows="3" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px">Education, technology and innovation for a smarter future. We help people and businesses grow through practical digital skills, secure technology and useful software solutions.</textarea></label><label>Side panel heading<input id="cmsSideTitle" maxlength="120" required value="YOUR SUCCESS, OUR PRIORITY" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>Side panel description<textarea id="cmsSideCopy" maxlength="500" required rows="3" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px">Explore YSCMT services, join our learning community or talk with us about your next digital project.</textarea></label><label>Banner labels (separate with commas)<input id="cmsPills" maxlength="260" required value="Online Learning, Microsoft 365, Cybersecurity, Programming, Business Solutions" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label>CTA button text<input id="cmsCtaText" maxlength="120" required value="Explore Our Services" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>CTA section link<input id="cmsCtaHref" maxlength="100" required value="#services" pattern="#[A-Za-z][A-Za-z0-9_-]*" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label></div><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="open" type="button" data-cms-save="draft">Save draft</button><button class="open" type="button" data-cms-save="published">Publish homepage</button><button class="open" type="button" id="refreshContent" style="background:#52677b">Reload saved content</button></div><p id="cmsMessage" aria-live="polite"></p><p id="cmsUpdated" style="font-size:11px;color:var(--muted)"></p></form></section>
@@ -67,7 +127,106 @@ const KEY="yscmt_store_session";
 const $=id=>document.getElementById(id);
 function current(){try{return JSON.parse(sessionStorage.getItem(KEY)||"null")}catch{return null}}
 function showLogin(message){$("loginGate").hidden=false;$("app").hidden=true;if(message)$("loginError").textContent=message}
-function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students"){loadStudents();loadCourses();loadEnrolments();loadEnrolmentOptions();}if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+async function studentRequest(method, body, id, query){
+  const session=current();
+  if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
+  const params=new URLSearchParams();
+  if(id)params.set("id",id);
+  if(query&&query.q)params.set("q",query.q);
+  if(query&&query.status)params.set("status",query.status);
+  params.set("limit","100");
+  const url="/api/admin/students"+(params.toString()?"?"+params.toString():"");
+  const options={method,headers:{Authorization:"Bearer "+session.access_token}};
+  if(body){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+  const response=await fetch(url,options);
+  const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));
+  if(!response.ok)throw new Error(data.error||"Student request failed.");
+  return data;
+}
+async function academicRequest(resource,method,body,id,query){
+  const session=current();if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
+  const params=new URLSearchParams();if(id)params.set("id",id);if(query&&query.q)params.set("q",query.q);if(query&&query.status)params.set("status",query.status);params.set("limit","100");
+  const response=await fetch("/api/admin/student-"+resource+(params.toString()?"?"+params.toString():""),{method,headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));if(!response.ok)throw new Error(data.error||"Academic request failed.");return data;
+}
+async function loadCourses(){
+  const target=$("courseList");if(!target)return;target.textContent="Loading courses…";
+  try{const data=await academicRequest("courses","GET");const rows=data.courses||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Course</th><th style="text-align:left;padding:9px">Enrolments</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(c=>'<tr style="border-top:1px solid var(--line)"><td style="padding:9px"><strong>'+htmlSafe(c.title)+'</strong><div style="color:var(--muted);font-size:10px">'+htmlSafe(c.course_code)+'</div></td><td style="padding:9px">'+htmlSafe(c.enrolment_count)+'</td><td style="padding:9px">'+htmlSafe(c.status)+'</td><td style="padding:9px">'+(c.status==="draft"?'<button class="open" data-course-id="'+htmlSafe(c.id)+'" data-course-status="active">Publish</button>':c.status==="active"?'<button class="open" data-course-id="'+htmlSafe(c.id)+'" data-course-status="archived">Archive</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No academic courses yet. Create the approved course catalogue here; no Template Store products have been imported.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function loadEnrolmentOptions(){
+  try{const [students,courses]=await Promise.all([studentRequest("GET",null,null,{}),academicRequest("courses","GET")]);
+    $("enrolStudent").innerHTML='<option value="">Choose student</option>'+(students.students||[]).filter(s=>s.status==="active").map(s=>'<option value="'+htmlSafe(s.id)+'">'+htmlSafe(s.full_name)+' · '+htmlSafe(s.student_number)+'</option>').join("");
+    $("enrolCourse").innerHTML='<option value="">Choose course</option>'+(courses.courses||[]).filter(c=>c.status==="active").map(c=>'<option value="'+htmlSafe(c.id)+'">'+htmlSafe(c.course_code)+' · '+htmlSafe(c.title)+'</option>').join("");
+  }catch(e){$("enrolFormMessage").textContent=e.message;}
+}
+async function loadEnrolments(){
+  const target=$("enrolmentList");if(!target)return;target.textContent="Loading enrolments…";
+  try{const data=await academicRequest("enrolments","GET");const rows=data.enrolments||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Student</th><th style="text-align:left;padding:9px">Course</th><th style="text-align:left;padding:9px">Attempt</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(e=>{const next=e.status==="pending"?"active":e.status==="active"?"completed":"";return '<tr style="border-top:1px solid var(--line)"><td style="padding:9px">'+htmlSafe(e.full_name)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(e.student_number)+'</div></td><td style="padding:9px">'+htmlSafe(e.course_title)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(e.course_code)+'</div></td><td style="padding:9px">#'+htmlSafe(e.attempt_number)+'</td><td style="padding:9px">'+htmlSafe(e.status)+'</td><td style="padding:9px">'+(next?'<button class="open" data-enrolment-id="'+htmlSafe(e.id)+'" data-enrolment-status="'+next+'">'+(next==="active"?"Activate":"Complete")+'</button>':"—")+'</td></tr>';}).join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No enrolments yet. A student can be enrolled again in the same course; each attempt is tracked independently.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function createCourse(event){
+  event.preventDefault();const msg=$("courseFormMessage"),button=$("courseCreateButton");button.disabled=true;msg.textContent="Creating course…";
+  try{const result=await academicRequest("courses","POST",{course_code:$("courseCode").value, title:$("courseTitle").value,description:$("courseDescription").value});$("courseCreateForm").reset();msg.textContent="Course created: "+result.course.course_code;await loadCourses();await loadEnrolmentOptions();}
+  catch(e){msg.textContent=e.message;}finally{button.disabled=false;}
+}
+async function updateCourse(button){
+  button.disabled=true;try{await academicRequest("courses","PATCH",{status:button.dataset.courseStatus},button.dataset.courseId);await loadCourses();await loadEnrolmentOptions();}catch(e){$("courseFormMessage").textContent=e.message;}finally{button.disabled=false;}
+}
+async function createEnrolment(event){
+  event.preventDefault();const msg=$("enrolFormMessage"),button=$("enrolCreateButton");button.disabled=true;msg.textContent="Creating enrolment…";
+  try{const result=await academicRequest("enrolments","POST",{student_id:$("enrolStudent").value,course_id:$("enrolCourse").value,status:$("enrolStatus").value});msg.textContent="Enrolment created · attempt #"+result.enrolment.attempt_number;$("enrolmentCreateForm").reset();await loadEnrolments();}
+  catch(e){msg.textContent=e.message;}finally{button.disabled=false;}
+}
+async function updateEnrolment(button){
+  button.disabled=true;try{await academicRequest("enrolments","PATCH",{status:button.dataset.enrolmentStatus},button.dataset.enrolmentId);await loadEnrolments();}catch(e){$("enrolFormMessage").textContent=e.message;}finally{button.disabled=false;}
+}
+async function loadStudents(){
+  const list=$("studentList"),notice=$("studentNotice"),connection=$("studentConnection");
+  if(!list)return;
+  list.textContent="Loading student records…";
+  if(connection)connection.textContent="Connecting…";
+  try{
+    const data=await studentRequest("GET",null,null,{q:$("studentSearch")?.value.trim()||"",status:$("studentStatusFilter")?.value||""});
+    const students=Array.isArray(data.students)?data.students:[];
+    if($("studentCount"))$("studentCount").textContent=String(students.length);
+    if(connection)connection.textContent="Database connected";
+    if(notice)notice.textContent="Student database connection is active. Student records are isolated from Revenue and Template Store data; profile changes are audit logged.";
+    if(!students.length){list.innerHTML='<p style="color:var(--muted);font-size:13px">No student records match this search. Register a student using the form above.</p>';return;}
+    list.innerHTML='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="text-align:left;border-bottom:1px solid var(--line)"><th style="padding:10px">Student</th><th style="padding:10px">Contact</th><th style="padding:10px">Status</th><th style="padding:10px">Action</th></tr></thead><tbody>'+students.map(function(student){
+      const id=htmlSafe(student.id),status=htmlSafe(student.status),next=status==="active"?"inactive":"active";
+      return '<tr style="border-bottom:1px solid var(--line)"><td style="padding:10px;min-width:170px"><strong>'+htmlSafe(student.full_name)+'</strong><div style="color:var(--muted);font-size:10px;margin-top:3px">'+htmlSafe(student.student_number)+'</div></td><td style="padding:10px;min-width:170px">'+htmlSafe(student.email||"—")+'<div style="color:var(--muted);font-size:10px;margin-top:3px">'+htmlSafe(student.phone||"—")+'</div></td><td style="padding:10px">'+status.replaceAll("_"," ")+'</td><td style="padding:10px"><button class="open" type="button" data-student-id="'+id+'" data-student-status="'+next+'">'+(next==="inactive"?"Deactivate":"Activate")+'</button></td></tr>';
+    }).join("")+'</tbody></table></div>';
+  }catch(error){
+    if(connection)connection.textContent="Not connected";
+    if(notice)notice.textContent=error.message;
+    if($("studentCount"))$("studentCount").textContent="—";
+    list.innerHTML='<p style="color:var(--muted);font-size:13px">'+htmlSafe(error.message)+'</p>';
+  }
+}
+async function createStudent(event){
+  event.preventDefault();
+  const message=$("studentFormMessage"),button=$("studentCreateButton");
+  message.textContent="Registering student…";button.disabled=true;
+  try{
+    const payload={full_name:$("studentFullName").value.trim(),email:$("studentEmail").value.trim()||null,phone:$("studentPhone").value.trim()||null};
+    const result=await studentRequest("POST",payload);
+    $("studentCreateForm").reset();
+    message.textContent="Student registered: "+result.student.student_number;
+    await loadStudents();
+    await loadEnrolmentOptions();
+  }catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+async function updateStudentStatus(button){
+  button.disabled=true;
+  try{await studentRequest("PATCH",{status:button.dataset.studentStatus},button.dataset.studentId);await loadStudents();await loadEnrolmentOptions();}
+  catch(error){$("studentNotice").textContent=error.message;}
+  finally{button.disabled=false;}
+}
 function moneyNaira(kobo){return "₦"+(Number(kobo||0)/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
 async function loadReports(){const status=$("reportStatus"),cards=$("reportCards");if(!status||!cards)return;status.textContent="Loading report…";try{const s=current();const r=await fetch("/api/revenue?route=admin-reports",{headers:{Authorization:"Bearer "+s.access_token}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load report.");const b=d.business_directory||{},j=d.job_ads||{},p=d.featured_business_payments||{};const items=[["Businesses",b.total||0,(b.pending||0)+" pending · "+(b.approved||0)+" approved"],["Job Ads",j.total||0,(j.pending||0)+" pending · "+(j.approved||0)+" approved"],["Featured Listing Revenue",moneyNaira(p.gross_kobo||0),(p.paid_orders||0)+" verified paid orders"]];cards.innerHTML=items.map(x=>'<article class="card"><div class="eyebrow">'+htmlSafe(x[0])+'</div><h2 style="font-size:25px;margin:8px 0;color:var(--navy)">'+htmlSafe(x[1])+'</h2><p style="color:var(--muted);font-size:12px">'+htmlSafe(x[2])+'</p></article>').join("");status.textContent="Report generated "+new Date(d.generated_at).toLocaleString()+" · "+d.scope;}catch(e){status.textContent=e.message;}}
 async function loadActivity(){const status=$("activityStatus"),target=$("activityList");if(!status||!target)return;status.textContent="Loading activity…";try{const s=current();const r=await fetch("/api/revenue?route=admin-activity",{headers:{Authorization:"Bearer "+s.access_token}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load activity.");const rows=d.activity||[];target.innerHTML=rows.map(x=>'<div style="padding:12px 0;border-bottom:1px solid var(--line)"><strong>'+htmlSafe(x.action.replaceAll("_"," "))+'</strong><div style="font-size:11px;color:var(--muted)">'+htmlSafe(x.source)+' · '+htmlSafe(x.actor_user_id||"System")+' · '+htmlSafe(new Date(x.created_at).toLocaleString())+'</div><div style="font-size:12px;color:var(--muted);overflow-wrap:anywhere">'+htmlSafe(JSON.stringify(x.details||{}))+'</div></div>').join("")||"No recorded activity yet.";status.textContent=rows.length+" recent records (maximum 100).";}catch(e){status.textContent=e.message;}}
@@ -90,9 +249,19 @@ $("refreshSystemSettings")?.addEventListener("click",loadSystemSettings);
 $('staffList')?.addEventListener('click',async function(event){const save=event.target.closest('[data-save-role]'),toggle=event.target.closest('[data-toggle-staff]');if(!save&&!toggle)return;const userId=save?save.getAttribute('data-save-role'):toggle.getAttribute('data-toggle-staff');try{if(save){const select=Array.from($('staffList').querySelectorAll('[data-role]')).find(function(node){return node.getAttribute('data-role')===userId;});await staffRequest('PATCH',{user_id:userId,role:select.value});}else await staffRequest('PATCH',{user_id:userId,is_active:toggle.getAttribute('data-active')!=='true'});await loadStaff();}catch(error){$('staffMessage').textContent=error.message;}});
 
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
+$("studentCreateForm")?.addEventListener("submit",createStudent);
+$("courseCreateForm")?.addEventListener("submit",createCourse);
+$("enrolmentCreateForm")?.addEventListener("submit",createEnrolment);
+$("courseList")?.addEventListener("click",event=>{const button=event.target.closest("[data-course-id]");if(button)updateCourse(button);});
+$("enrolmentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-enrolment-id]");if(button)updateEnrolment(button);});
+$("refreshStudents")?.addEventListener("click",loadStudents);
+$("searchStudents")?.addEventListener("click",loadStudents);
+$("studentSearch")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();loadStudents();}});
+$("studentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-student-id]");if(button)updateStudentStatus(button);});
+
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.open)));
 $("signout").addEventListener("click",()=>{const s=current();sessionStorage.removeItem(KEY);if(s?.access_token){fetch("/api/public-config").then(r=>r.json()).then(c=>fetch(c.supabaseUrl.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:c.supabaseAnonKey,Authorization:"Bearer "+s.access_token}})).catch(()=>{});}location.href="/templates/account.html";});
-(async()=>{const s=current();if(!s?.access_token){showLogin("No active administrator session was found.");return;}try{const r=await fetch("/api/revenue?route=admin-session",{headers:{Authorization:"Bearer "+s.access_token}});const data=await r.json();if(!r.ok)throw new Error(data.error||"Your administrator session could not be verified.");$("userEmail").textContent=(data.user?.email||"Authorised administrator")+" · "+data.role.replaceAll("_"," ");$("loginGate").hidden=true;$("app").hidden=false;const permissions=data.permissions||{};const can=function(){return Array.from(arguments).some(function(permission){return permissions["*"]===true||permissions[permission]===true;});};const access={directory:can("directory.read","directory.manage"),jobs:can("jobs.read","jobs.manage"),store:can("templates.read","templates.manage"),orders:can("orders.read","orders.lookup","orders.manage"),chat:can("chat.read"),reports:can("reports.read"),activity:can("activity.read"),content:can("content.manage"),settings:data.role==="super_admin"};document.querySelectorAll(".superadmin-only").forEach(function(el){el.hidden=data.role!=="super_admin";});document.querySelectorAll("[data-view]").forEach(function(el){const name=el.dataset.view;el.hidden=name==="staff"?data.role!=="super_admin":name!=="overview"&&!access[name];});document.querySelectorAll("[data-open]").forEach(function(el){el.hidden=!access[el.dataset.open];});document.querySelectorAll(".grid .card").forEach(function(el){const action=el.querySelector("[data-open]");if(action)el.hidden=!access[action.dataset.open];});document.querySelectorAll(".module").forEach(function(el){const name=el.id.replace("view-","");if(name!=="overview"&&name!=="staff")el.hidden=!access[name];});if(data.role==="super_admin"){loadStaff();loadActivity();loadSystemSettings();}if(access.reports)loadReports();if(access.content)loadContent();else document.querySelector("#view-overview .sub").textContent="Your assigned administrator modules are shown here. Access is limited by your role permissions.";}catch(e){showLogin(e.message);}})();
+(async()=>{const s=current();if(!s?.access_token){showLogin("No active administrator session was found.");return;}try{const r=await fetch("/api/revenue?route=admin-session",{headers:{Authorization:"Bearer "+s.access_token}});const data=await r.json();if(!r.ok)throw new Error(data.error||"Your administrator session could not be verified.");$("userEmail").textContent=(data.user?.email||"Authorised administrator")+" · "+data.role.replaceAll("_"," ");$("loginGate").hidden=true;$("app").hidden=false;const permissions=data.permissions||{};const can=function(){return Array.from(arguments).some(function(permission){return permissions["*"]===true||permissions[permission]===true;});};const access={directory:can("directory.read","directory.manage"),jobs:can("jobs.read","jobs.manage"),store:can("templates.read","templates.manage"),orders:can("orders.read","orders.lookup","orders.manage"),chat:can("chat.read"),reports:can("reports.read"),activity:can("activity.read"),content:can("content.manage"),settings:data.role==="super_admin",students:data.role==="super_admin"};document.querySelectorAll(".superadmin-only").forEach(function(el){el.hidden=data.role!=="super_admin";});document.querySelectorAll("[data-view]").forEach(function(el){const name=el.dataset.view;el.hidden=name==="staff"?data.role!=="super_admin":name!=="overview"&&!access[name];});document.querySelectorAll("[data-open]").forEach(function(el){el.hidden=!access[el.dataset.open];});document.querySelectorAll(".grid .card").forEach(function(el){const action=el.querySelector("[data-open]");if(action)el.hidden=!access[action.dataset.open];});document.querySelectorAll(".module").forEach(function(el){const name=el.id.replace("view-","");if(name!=="overview"&&name!=="staff")el.hidden=!access[name];});if(data.role==="super_admin"){loadStaff();loadActivity();loadSystemSettings();}if(access.reports)loadReports();if(access.content)loadContent();else document.querySelector("#view-overview .sub").textContent="Your assigned administrator modules are shown here. Access is limited by your role permissions.";}catch(e){showLogin(e.message);}})();
 </script>
 </body>
 </html>
