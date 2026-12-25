@@ -7,6 +7,7 @@ const adminSiteContent = require("./_lib/admin-site-content");
 const adminSystemSettings = require("./_lib/admin-system-settings");
 const enterpriseModules = require("./_lib/enterprise-modules");
 const billing = require("./_lib/billing");
+const studentManagement = require("./_lib/student-management");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -578,6 +579,7 @@ module.exports=async function handler(req,res){
     if(route==="admin-activity")return await centralAdminActivity(req,res,getRevenueSql());
     if(route==="admin-session")return await adminSession(req,res,getRevenueSql());
     if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());
+    if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="featured-init")return await featuredPaymentInit(req,res,getRevenueSql());
     if(route==="featured-verify")return await featuredPaymentVerify(req,res,getRevenueSql());
     if(route==="featured-webhook")return await featuredPaymentWebhook(req,res,getRevenueSql());
