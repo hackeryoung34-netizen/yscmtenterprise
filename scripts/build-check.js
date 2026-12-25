@@ -52,7 +52,8 @@ try {
     ["/api/events-sponsorship", "/api/revenue?route=events"],
     ["/api/admin/billing", "/api/revenue?route=admin-billing"],
     ["/api/invoice-payment/webhook", "/api/revenue?route=invoice-webhook"],
-    ["/api/invoice-payment", "/api/revenue?route=invoice"]
+    ["/api/invoice-payment", "/api/revenue?route=invoice"],
+    ["/api/admin/students", "/api/revenue?route=admin-students"]
   ]);
   for (const [source, destination] of requiredRoutes) {
     const rule = rewrites.find((item) => item.source === source);
@@ -93,6 +94,23 @@ if (fs.existsSync(revenueApiPath)) {
   }
 }
 const revenueSource = fs.existsSync(revenueApiPath) ? fs.readFileSync(revenueApiPath, "utf8") : "";
+const studentApiSourcePath = path.join(root, "api", "_lib", "student-management.js");
+const studentApiSource = fs.existsSync(studentApiSourcePath) ? fs.readFileSync(studentApiSourcePath, "utf8") : "";
+const studentApiGuards = [
+  ["Student API route is dispatched through the existing function", revenueSource.includes('if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});')],
+  ["Student API requires Super Admin server-side", studentApiSource.includes('auth.role !== "super_admin"')],
+  ["Student API uses a dedicated database client", studentApiSource.includes("getStudentSql()") && fs.existsSync(path.join(root, "api", "_lib", "student-db.js"))],
+  ["Student API responses disable caching", studentApiSource.includes('res.setHeader("Cache-Control", "no-store")')],
+  ["Student mutations write audit records", studentApiSource.includes("student_admin_audit_logs")]
+];
+for (const [label, ok] of studentApiGuards) {
+  if (!ok) {
+    failed = true;
+    process.stderr.write("Missing student management safety check: " + label + "\n");
+  }
+}
+
+
 if (!revenueSource.includes('if(route==="admin-session")return await adminSession(req,res,getRevenueSql());') ||
     !revenueSource.includes('if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());') ||
     !revenueSource.includes("async function adminSession(req,res,sql)") ||
