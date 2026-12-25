@@ -53,6 +53,7 @@ try {
     ["/api/admin/billing", "/api/revenue?route=admin-billing"],
     ["/api/invoice-payment/webhook", "/api/revenue?route=invoice-webhook"],
     ["/api/invoice-payment", "/api/revenue?route=invoice"],
+    ["/api/academy/courses", "/api/revenue?route=academy-courses"],
     ["/api/admin/students", "/api/revenue?route=admin-students"],
     ["/api/admin/student-courses", "/api/revenue?route=admin-student-courses"],
     ["/api/admin/student-enrolments", "/api/revenue?route=admin-student-enrolments"]
@@ -96,6 +97,8 @@ if (fs.existsSync(revenueApiPath)) {
   }
 }
 const revenueSource = fs.existsSync(revenueApiPath) ? fs.readFileSync(revenueApiPath, "utf8") : "";
+const academyCatalogueGuard = revenueSource.includes('if(route==="academy-courses")return await academyCourses(req,res);') && revenueSource.includes("where status='active'");
+if (!academyCatalogueGuard) { failed = true; process.stderr.write("Academy public catalogue must return only active courses.\\n"); }
 const studentApiSourcePath = path.join(root, "api", "_lib", "student-management.js");
 const studentApiSource = fs.existsSync(studentApiSourcePath) ? fs.readFileSync(studentApiSourcePath, "utf8") : "";
 const studentAcademicSourcePath = path.join(root, "api", "_lib", "student-academics.js");
