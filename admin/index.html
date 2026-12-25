@@ -135,7 +135,7 @@ async function studentRequest(method, body, id, query){
   if(id)params.set("id",id);
   if(query&&query.q)params.set("q",query.q);
   if(query&&query.status)params.set("status",query.status);
-  params.set("limit","50");
+  params.set("limit","100");
   const url="/api/admin/students"+(params.toString()?"?"+params.toString():"");
   const options={method,headers:{Authorization:"Bearer "+session.access_token}};
   if(body){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
@@ -217,12 +217,13 @@ async function createStudent(event){
     $("studentCreateForm").reset();
     message.textContent="Student registered: "+result.student.student_number;
     await loadStudents();
+    await loadEnrolmentOptions();
   }catch(error){message.textContent=error.message;}
   finally{button.disabled=false;}
 }
 async function updateStudentStatus(button){
   button.disabled=true;
-  try{await studentRequest("PATCH",{status:button.dataset.studentStatus},button.dataset.studentId);await loadStudents();}
+  try{await studentRequest("PATCH",{status:button.dataset.studentStatus},button.dataset.studentId);await loadStudents();await loadEnrolmentOptions();}
   catch(error){$("studentNotice").textContent=error.message;}
   finally{button.disabled=false;}
 }
