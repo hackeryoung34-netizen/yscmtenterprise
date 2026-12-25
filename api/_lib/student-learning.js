@@ -25,7 +25,7 @@ async function studentAssessments(req,res){
     const access=await verifiedStudent(req);
     if(access.error)return send(res,access.status,{error:access.error});
     const rows=await access.sql`select coalesce(json_agg(json_build_object(
-      'assessment_id',a.id,'enrolment_id',e.id,'course_code',c.course_code,'course_title',c.title,
+      'assessment_id',a.id,'enrolment_id',e.id,'enrolment_status',e.status,'course_code',c.course_code,'course_title',c.title,
       'title',a.title,'assessment_type',a.assessment_type,'assessment_status',a.status,'max_score',a.max_score,
       'passing_score',a.passing_score,'max_attempts',a.max_attempts,'time_limit_minutes',a.time_limit_minutes,
       'attempts_used',(select count(*)::int from public.quiz_attempts qa where qa.assessment_id=a.id and qa.enrolment_id=e.id),
