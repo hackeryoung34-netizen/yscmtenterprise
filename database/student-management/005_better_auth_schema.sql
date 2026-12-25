@@ -69,7 +69,7 @@ GRANT USAGE ON SCHEMA student_auth TO yscmt_student_auth;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA student_auth
   TO yscmt_student_auth;
 GRANT USAGE ON SCHEMA public TO yscmt_student_auth;
-GRANT SELECT (id, email, status, auth_user_id) ON public.students
+GRANT SELECT (id, email, full_name, status, auth_user_id) ON public.students
   TO yscmt_student_auth;
 GRANT UPDATE (auth_user_id) ON public.students TO yscmt_student_auth;
 
