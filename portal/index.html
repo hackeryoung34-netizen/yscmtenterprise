@@ -94,6 +94,8 @@
           <div class="stat"><small>Account status</small><strong id="studentStatus">—</strong></div>
         </div>
         <h3>My course enrolments</h3><div id="courseList"><p class="sub">Loading your courses…</p></div>
+        <section style="margin-top:24px"><h3>Assessments & Quizzes</h3><p class="sub">Complete published quizzes and review your results.</p><div id="assessmentList"><p class="sub">Loading your assessments…</p></div></section>
+        <section style="margin-top:24px"><h3>My Certificates</h3><div id="studentCertificates"><p class="sub">Loading certificates…</p></div></section>
         <button class="btn" type="button" id="signOut">Sign out</button>
       </div>
     </section>
@@ -197,6 +199,76 @@
       list.append(card);
     });
   };
+  async function loadStudentLearning(){
+    const target=$("assessmentList"),certTarget=$("studentCertificates");
+    if(!target||!certTarget)return;
+    target.textContent="Loading assessments…";certTarget.textContent="Loading certificates…";
+    try{
+      const data=await request("/api/student/assessments");
+      renderStudentAssessments(data.assessments||[]);
+      renderStudentCertificates(data.certificates||[]);
+    }catch(error){target.textContent=error.message;certTarget.textContent="Certificates could not be loaded.";}
+  }
+  function renderStudentAssessments(items){
+    const target=$("assessmentList");target.replaceChildren();
+    if(!items.length){const p=document.createElement("p");p.className="sub";p.textContent="No published assessments are available for your active courses yet.";target.append(p);return;}
+    items.forEach((assessment)=>{
+      const card=document.createElement("article");card.className="course";
+      const heading=document.createElement("strong");heading.textContent=assessment.title;
+      const meta=document.createElement("small");meta.textContent=[assessment.course_code,assessment.course_title,assessment.assessment_type,"Pass mark "+assessment.passing_score+"%"].join(" · ");
+      card.append(heading,meta);
+      if(assessment.latest_result){
+        const result=document.createElement("p");result.textContent="Latest result: "+assessment.latest_result.score+" / "+assessment.max_score+" · "+(Number(assessment.latest_result.score)>=Number(assessment.max_score)*Number(assessment.passing_score)/100?"Passed":"Not passed yet");
+        card.append(result);
+      }
+      if(assessment.assessment_type==="quiz"){
+        const remaining=Math.max(0,Number(assessment.max_attempts)-Number(assessment.attempts_used||0));
+        const attempts=document.createElement("small");attempts.textContent="Attempts used: "+assessment.attempts_used+" / "+assessment.max_attempts;card.append(attempts);
+        if(remaining>0){
+          const form=document.createElement("form");form.style.marginTop="12px";
+          (assessment.questions||[]).forEach((question,index)=>{
+            const field=document.createElement("fieldset");field.style.border="1px solid var(--line)";field.style.borderRadius="9px";field.style.padding="12px";field.style.margin="12px 0";
+            const legend=document.createElement("legend");legend.textContent=(index+1)+". "+question.question_text+" ("+question.points+" pts)";field.append(legend);
+            (question.options||[]).forEach((option)=>{
+              const label=document.createElement("label");label.style.display="flex";label.style.gap="8px";label.style.alignItems="flex-start";label.style.padding="6px 0";
+              const radio=document.createElement("input");radio.type="radio";radio.name="question-"+question.question_id;radio.value=option.option_id;radio.required=true;
+              const text=document.createElement("span");text.textContent=option.option_text;label.append(radio,text);field.append(label);
+            });
+            form.append(field);
+          });
+          const submit=document.createElement("button");submit.type="submit";submit.className="btn";submit.textContent="Submit quiz";form.append(submit);
+          const message=document.createElement("p");message.className="small";message.setAttribute("aria-live","polite");form.append(message);
+          form.addEventListener("submit",async(event)=>{
+            event.preventDefault();submit.disabled=true;message.textContent="Submitting and grading your quiz…";
+            try{
+              const answers=(assessment.questions||[]).map(q=>({question_id:q.question_id,option_id:new FormData(form).get("question-"+q.question_id)}));
+              const result=await request("/api/student/quiz-submit",{assessment_id:assessment.assessment_id,answers});
+              message.textContent="Quiz submitted. Score: "+result.result.score+" / "+result.result.max_score+".";
+              await loadStudentLearning();
+            }catch(error){message.textContent=error.message;submit.disabled=false;}
+          });
+          card.append(form);
+        }else{
+          const note=document.createElement("small");note.textContent="You have used all attempts for this quiz.";card.append(note);
+        }
+      }else{
+        const note=document.createElement("small");note.textContent="This assessment is graded by the Academy. Follow the submission instructions provided by your instructor.";card.append(note);
+      }
+      target.append(card);
+    });
+  }
+  function renderStudentCertificates(items){
+    const target=$("studentCertificates");target.replaceChildren();
+    if(!items.length){const p=document.createElement("p");p.className="sub";p.textContent="No certificates have been issued to your student record yet.";target.append(p);return;}
+    items.forEach((certificate)=>{
+      const card=document.createElement("div");card.className="course";
+      const number=document.createElement("strong");number.textContent=certificate.certificate_number;
+      const status=document.createElement("small");status.textContent="Status: "+certificate.status+" · Issued: "+new Date(certificate.issued_at).toLocaleDateString();
+      const verify=document.createElement("a");verify.href="/certificate-verify/?code="+encodeURIComponent(certificate.verification_code);verify.textContent="Verify certificate";verify.target="_blank";verify.rel="noopener";
+      card.append(number,status,verify);target.append(card);
+    });
+  }
+
   async function loadDashboard() {
     try {
       const profile = await request("/api/student/me");
@@ -205,6 +277,7 @@
       $("studentEmail").textContent = profile.student.email || "—";
       $("studentStatus").textContent = profile.student.status || "—";
       renderCourses(profile.student.enrolments);
+      await loadStudentLearning();
       $("authPanel").classList.add("hidden"); $("dashboard").classList.remove("hidden");
     } catch (error) {
       $("authPanel").classList.remove("hidden"); $("dashboard").classList.add("hidden");
