@@ -9,6 +9,7 @@ const enterpriseModules = require("./_lib/enterprise-modules");
 const billing = require("./_lib/billing");
 const studentManagement = require("./_lib/student-management");
 const studentAcademics = require("./_lib/student-academics");
+const { getStudentSql } = require("./_lib/student-db");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -550,6 +551,17 @@ async function health(req,res){
   result.ok=result.postgres==="ok"&&result.object_storage==="ok";
   return send(res,result.ok?200:503,result);
 }
+async function academyCourses(req,res){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  try{
+    const sql=getStudentSql();
+    const courses=await sql`select course_code,title,description from public.courses where status='active' order by course_code limit 100`;
+    return send(res,200,{courses});
+  }catch(error){
+    console.error("[academy course catalogue]",error&&error.message?error.message:"Catalogue unavailable");
+    return send(res,503,{error:"The Academy course catalogue is temporarily unavailable."});
+  }
+}
 module.exports=async function handler(req,res){
   const route=clean(req.query&&req.query.route,30);
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
@@ -580,6 +592,7 @@ module.exports=async function handler(req,res){
     if(route==="admin-activity")return await centralAdminActivity(req,res,getRevenueSql());
     if(route==="admin-session")return await adminSession(req,res,getRevenueSql());
     if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());
+    if(route==="academy-courses")return await academyCourses(req,res);
     if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="admin-student-courses"||route==="admin-student-enrolments")return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="featured-init")return await featuredPaymentInit(req,res,getRevenueSql());
