@@ -121,6 +121,44 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 <div id="attendanceMessage" class="muted" aria-live="polite" style="margin:10px 0"></div>
 <div id="attendanceList" aria-live="polite">Choose a session to load its active student enrolments.</div>
 </div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Assessments & Quizzes</h2><span class="status">Draft first · publish when ready</span></div>
+<form id="assessmentCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Course<select id="assessmentCourse" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose active course</option></select></label>
+<label style="font-size:12px;font-weight:700">Assessment title<input id="assessmentTitle" required maxlength="180" placeholder="e.g. Computer Fundamentals Quiz 1" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Type<select id="assessmentType" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="quiz">Quiz · auto-graded</option><option value="assignment">Assignment · manual grading</option><option value="exam">Exam · manual grading</option></select></label>
+<label style="font-size:12px;font-weight:700">Maximum score (assignment/exam)<input id="assessmentMaxScore" type="number" min="1" max="100000" step="0.01" value="100" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Pass mark (%)<input id="assessmentPass" type="number" min="0" max="100" step="0.01" value="50" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Maximum quiz attempts<input id="assessmentAttempts" type="number" min="1" max="10" value="1" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Time limit (minutes, optional)<input id="assessmentTime" type="number" min="1" max="240" placeholder="No limit" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div id="quizQuestionEditor" style="grid-column:1/-1">
+<label style="font-size:12px;font-weight:700">Quiz questions (JSON, quiz only)</label>
+<textarea id="assessmentQuestions" rows="8" spellcheck="false" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace" placeholder='[{"question_text":"What does CPU stand for?","points":1,"options":[{"option_text":"Central Processing Unit","is_correct":true},{"option_text":"Computer Personal Unit","is_correct":false}]}]'></textarea>
+<p style="font-size:11px;color:var(--muted);margin:5px 0">Each question must have 2–6 options and exactly one correct option. Correct answers are never sent to students.</p>
+</div>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="assessmentCreateButton" type="submit">Save assessment as draft</button><span id="assessmentFormMessage" aria-live="polite"></span></div>
+</form>
+<div id="assessmentList" style="margin-top:16px" aria-live="polite">Loading assessments…</div>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Results & Grading</h2><span class="status">Assignments and exams · manual grading</span></div>
+<form id="resultGradeForm" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Assessment<select id="gradeAssessment" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose published assessment</option></select></label>
+<label style="font-size:12px;font-weight:700">Student enrolment<select id="gradeEnrolment" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose enrolment</option></select></label>
+<label style="font-size:12px;font-weight:700">Score<input id="gradeScore" type="number" min="0" step="0.01" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Feedback<input id="gradeFeedback" maxlength="3000" placeholder="Optional feedback" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="gradeSaveButton" type="submit">Save result</button><span id="gradeMessage" aria-live="polite"></span></div>
+</form>
+<div id="resultList" style="margin-top:16px" aria-live="polite">Assessment results will appear here.</div>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Certificates</h2><span class="status">Issue after completion and passing grades</span></div>
+<form id="certificateIssueForm" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+<label style="font-size:12px;font-weight:700;flex:1;min-width:240px">Completed enrolment<select id="certificateEnrolment" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose completed enrolment</option></select></label>
+<button class="primary" id="certificateIssueButton" type="submit">Issue certificate</button><span id="certificateMessage" aria-live="polite"></span>
+</form>
+<div id="certificateList" style="margin-top:16px" aria-live="polite">Loading certificates…</div>
+</div>
 <div class="card">
 <div class="section-head"><h2>Student records</h2><button class="open" id="refreshStudents" type="button">Refresh records</button></div>
 <div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px"><input id="studentSearch" type="search" placeholder="Search name, email or student number" style="flex:1;min-width:220px;padding:10px;border:1px solid var(--line);border-radius:8px"><select id="studentStatusFilter" style="padding:10px;border:1px solid var(--line);border-radius:8px"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select><button class="open" id="searchStudents" type="button">Search</button></div>
