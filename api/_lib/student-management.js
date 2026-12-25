@@ -70,6 +70,8 @@ async function createStudent(req, res, sql, actorId) {
     return send(res, 400, { error: "The request contains unsupported fields." });
   }
   const fullName = clean(body.full_name, 160);
+  if (body.email !== undefined && body.email !== null && typeof body.email !== "string") return send(res, 400, { error: "Email must be text." });
+  if (body.phone !== undefined && body.phone !== null && typeof body.phone !== "string") return send(res, 400, { error: "Phone must be text." });
   const email = body.email === undefined || body.email === null ? null : clean(body.email, 254);
   const phone = body.phone === undefined || body.phone === null ? null : clean(body.phone, 32);
   if (fullName.length < 2) return send(res, 400, { error: "Enter the student's full name." });
@@ -112,6 +114,8 @@ async function readOrUpdateStudent(req, res, sql, actorId) {
     return send(res, 400, { error: "Provide supported student fields to update." });
   }
   const fullName = body.full_name === undefined ? null : clean(body.full_name, 160);
+  if (body.email !== undefined && body.email !== null && typeof body.email !== "string") return send(res, 400, { error: "Email must be text." });
+  if (body.phone !== undefined && body.phone !== null && typeof body.phone !== "string") return send(res, 400, { error: "Phone must be text." });
   const email = body.email === undefined ? null : (body.email === null ? null : clean(body.email, 254));
   const phone = body.phone === undefined ? null : (body.phone === null ? null : clean(body.phone, 32));
   const status = body.status === undefined ? null : clean(body.status, 20);
