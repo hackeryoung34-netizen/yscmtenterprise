@@ -1,7 +1,8 @@
 -- Allow a student to enrol in the same course more than once.
 -- Each enrolment remains a distinct record; attendance, results and certificates
 -- continue to reference the exact enrolment UUID.
--- Apply only to the YSCMT-Student-Management development branch after review.
+-- Applied transactionally to Neon project plain-shadow-37430540, database yscmt_students,
+-- development branch br-withered-leaf-bgqns6x6 on 25 December 2026.
 
 BEGIN;
 
