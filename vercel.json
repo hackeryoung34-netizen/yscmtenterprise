@@ -117,6 +117,10 @@
       "destination": "/api/revenue?route=events"
     },
     {
+      "source": "/api/academy/courses",
+      "destination": "/api/revenue?route=academy-courses"
+    },
+    {
       "source": "/api/admin/students",
       "destination": "/api/revenue?route=admin-students"
     },
