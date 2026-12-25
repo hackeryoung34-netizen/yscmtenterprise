@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const roots = ["api", "scripts"];
-const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice"];
+const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice", "portal"];
 const files = [];
 
 function walk(dir) {
@@ -54,6 +54,7 @@ try {
     ["/api/invoice-payment/webhook", "/api/revenue?route=invoice-webhook"],
     ["/api/invoice-payment", "/api/revenue?route=invoice"],
     ["/api/academy/courses", "/api/revenue?route=academy-courses"],
+    ["/api/student/me", "/api/revenue?route=student-me"],
     ["/api/admin/students", "/api/revenue?route=admin-students"],
     ["/api/admin/student-courses", "/api/revenue?route=admin-student-courses"],
     ["/api/admin/student-enrolments", "/api/revenue?route=admin-student-enrolments"]
@@ -129,6 +130,25 @@ if (!revenueSource.includes('if(route==="admin-session")return await adminSessio
   process.stderr.write("Missing server-enforced central admin RBAC routes.\\n");
 }
 
+const studentAuthPath = path.join(root, "api", "_lib", "student-auth.mjs");
+const studentAuthSource = fs.existsSync(studentAuthPath) ? fs.readFileSync(studentAuthPath, "utf8") : "";
+const studentAuthRoutePath = path.join(root, "api", "auth", "[...all].js");
+const studentAuthRouteSource = fs.existsSync(studentAuthRoutePath) ? fs.readFileSync(studentAuthRoutePath, "utf8") : "";
+const studentAuthGuards = [
+  ["Student registration is limited to an active pre-created student record", studentAuthSource.includes("status='active'") && studentAuthSource.includes("auth_user_id is null")],
+  ["Student registration requires email verification", studentAuthSource.includes("requireEmailVerification: true") && studentAuthSource.includes("sendOnSignUp: true")],
+  ["Student passwords require at least 12 characters", studentAuthSource.includes("minPasswordLength: 12")],
+  ["Student authentication uses UUID identifiers", studentAuthSource.includes('generateId: "uuid"')],
+  ["Student auth has explicit production trusted origins", studentAuthSource.includes("https://www.yscmtenterprise.ng") && studentAuthSource.includes("https://yscmtenterprise.ng")],
+  ["Student auth API disables body parsing for Better Auth", studentAuthRouteSource.includes("bodyParser: false")],
+  ["Student Dashboard profile requires a verified Better Auth session", revenueSource.includes('if(session.user.emailVerified!==true)') && revenueSource.includes('route==="student-me"')]
+];
+for (const [label, ok] of studentAuthGuards) {
+  if (!ok) {
+    failed = true;
+    process.stderr.write("Missing Student Portal authentication safety check: " + label + "\\n");
+  }
+}
 const billingSourcePath = path.join(root, "api", "_lib", "billing.js");
 const reviewMigrationPath = path.join(root, "migrations", "017_customer_reviews.sql");
 const reviewMigrationSource = fs.existsSync(reviewMigrationPath) ? fs.readFileSync(reviewMigrationPath, "utf8") : "";
