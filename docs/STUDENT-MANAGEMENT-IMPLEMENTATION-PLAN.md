@@ -113,4 +113,9 @@ The first Student Admin Dashboard implementation slice has been added to `featur
 
 **Not yet complete:** course and enrolment management, attendance, assessments, certificate workflows, verified-payment read-only integration, and full automated API tests. The Vercel preview build is pending at the time of this update. No production environment variable has been configured and no merge to `main` or production deployment has been performed.
 
-Before implementing enrolment workflows, confirm whether a student may enrol in the same course more than once (retake policy). Confirm the final student-number format before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
+The user confirmed that a student may repeat a course. Migration `004_course_retake_support.sql` has been prepared on the feature branch but not applied to Neon. It assigns each enrolment a distinct attempt number and preserves enrolment-specific attendance/results/certificates. The final student-number format remains to be confirmed before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
+
+
+## Progress update — retake policy confirmed
+
+The user confirmed that students may repeat the same course. A development migration has been prepared at `database/student-management/004_course_retake_support.sql` on `feature/student-management-admin`. It backfills attempt numbers for any existing rows, removes the previous one-enrolment-per-course restriction, adds uniqueness for each attempt, and uses a transaction-scoped advisory lock to allocate sequential attempts safely under concurrent inserts. The migration has not been run against Neon; explicit approval is required before applying this constraint-changing migration.
