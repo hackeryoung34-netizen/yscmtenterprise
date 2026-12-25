@@ -68,19 +68,26 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 </section>
 <section id="view-staff" class="module superadmin-only"><div class="heading"><div><div class="eyebrow">ACCESS CONTROL</div><h1>Staff & Permissions</h1><p class="sub">Add existing Supabase users and assign limited YSCMT roles. Every change is recorded.</p></div></div><div class="notice">Staff must already have a Supabase account. Enter their Supabase User ID. Staff account validation requires SUPABASE_SERVICE_ROLE_KEY in Vercel Production.</div><div class="card" style="max-width:720px;margin-bottom:16px"><h3>Add staff member</h3><form id="staffForm" style="display:grid;gap:10px"><label>Supabase User ID<input id="staffUserId" required maxlength="36" autocomplete="off" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></label><label>Role<select id="staffRole" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="finance">Finance (full finance access)</option><option value="finance_manager">Finance Manager</option><option value="finance_approver">Finance Approver</option><option value="payment_recorder">Payment Recorder</option><option value="content_manager">Content Manager</option><option value="support_staff">Support Staff</option></select></label><button class="open" type="submit">Add staff member</button><p id="staffMessage" aria-live="polite"></p></form></div><div class="card" style="max-width:900px;margin-bottom:16px"><h3>Role permission guide</h3><p style="font-size:12px;color:var(--muted)">These are the built-in permissions assigned when a staff role is created or changed. Existing staff accounts are not modified by this guide.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Role</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Access</th></tr></thead><tbody><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Finance Manager</td><td style="padding:9px;border-bottom:1px solid var(--line)">Create invoices, record expenses, submit settlement requests and manage customer finance follow-ups; cannot approve or pay own requests</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Finance Approver</td><td style="padding:9px;border-bottom:1px solid var(--line)">Review and approve or reject settlement requests; cannot create requests or record payouts</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Payment Recorder</td><td style="padding:9px;border-bottom:1px solid var(--line)">Record completed payouts only after independent approval; cannot request or approve settlements</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Content Manager</td><td style="padding:9px;border-bottom:1px solid var(--line)">Business Directory and Job Ads management, Template Store management, homepage content publishing</td></tr><tr><td style="padding:9px;border-bottom:1px solid var(--line)">Support Staff</td><td style="padding:9px;border-bottom:1px solid var(--line)">Live chat reading/replies and limited order lookup</td></tr><tr><td style="padding:9px">Super Admin</td><td style="padding:9px">Full Central Admin access; protected from role assignment in this staff form</td></tr></tbody></table></div></div><div class="card"><div class="section-head"><h2>Current staff access</h2><button class="open" id="refreshStaff" type="button">Refresh</button></div><div id="staffList">Loading staff access…</div></div></section>
 <section id="view-students" class="module superadmin-only">
-<div class="heading"><div><div class="eyebrow">EDUCATION OPERATIONS</div><h1>Student Admin Dashboard</h1><p class="sub">A secure workspace for managing YSCMT student records, learning programmes and academic operations.</p></div><span class="status">Phase 1 · Setup pending</span></div>
-<div class="notice"><strong>Database connection pending.</strong> This dashboard is currently a protected design only. It does not read, create, update or delete student records. Student data features will remain unavailable until the dedicated database and server-side permissions are approved.</div>
+<div class="heading"><div><div class="eyebrow">EDUCATION OPERATIONS</div><h1>Student Admin Dashboard</h1><p class="sub">Register students and manage their profile details from the protected Central Admin workspace.</p></div><span class="status" id="studentConnection">Checking student database…</span></div>
+<div class="notice" id="studentNotice" role="status">Student records are stored separately from Revenue and Template Store data. Only the Super Admin can access this workspace.</div>
 <div class="student-overview" aria-label="Student dashboard status">
-<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">▤</span><span><strong>Data connection</strong><small>Not connected</small></span></div>
-<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">♙</span><span><strong>Access level</strong><small>Super Admin only</small></span></div>
-<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">◷</span><span><strong>Workspace status</strong><small>Preparation stage</small></span></div>
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">♙</span><span><strong id="studentCount">—</strong><small>Student profiles</small></span></div>
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">♙</span><span><strong>Super Admin</strong><small>Server-verified access</small></span></div>
+<div class="student-overview-item"><span class="mini-icon" aria-hidden="true">◷</span><span><strong>Audit enabled</strong><small>Profile changes recorded</small></span></div>
 </div>
-<div class="student-grid">
-<article class="card student-card"><div class="icon" aria-hidden="true">♙</div><h3>Student Profiles</h3><p>Student registration, contact details and profile administration.</p><span class="status">Awaiting database approval</span></article>
-<article class="card student-card"><div class="icon" aria-hidden="true">▤</div><h3>Courses & Enrolments</h3><p>Course assignments, enrolment records and learning cohorts.</p><span class="status">Awaiting database approval</span></article>
-<article class="card student-card"><div class="icon" aria-hidden="true">◷</div><h3>Attendance & Assessments</h3><p>Class attendance, assessment records and verified results.</p><span class="status">Not implemented</span></article>
-<article class="card student-card"><div class="icon" aria-hidden="true">◇</div><h3>Certificates</h3><p>Eligibility checks, certificate records and issuance history.</p><span class="status">Not implemented</span></article>
-<article class="card student-card"><div class="icon" aria-hidden="true">₦</div><h3>Student Payments</h3><p>Read-only view of verified payment status; no manual payment approval.</p><span class="status">Read-only design</span></article>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Register a student</h2><span class="status">Profile only · no student login</span></div>
+<form id="studentCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Full name<input id="studentFullName" name="full_name" maxlength="160" required autocomplete="name" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Email (optional)<input id="studentEmail" name="email" type="email" maxlength="254" autocomplete="email" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Phone (optional)<input id="studentPhone" name="phone" type="tel" maxlength="32" autocomplete="tel" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="studentCreateButton" type="submit">Register student</button><span id="studentFormMessage" class="muted" aria-live="polite"></span></div>
+</form>
+</div>
+<div class="card">
+<div class="section-head"><h2>Student records</h2><button class="open" id="refreshStudents" type="button">Refresh records</button></div>
+<div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px"><input id="studentSearch" type="search" placeholder="Search name, email or student number" style="flex:1;min-width:220px;padding:10px;border:1px solid var(--line);border-radius:8px"><select id="studentStatusFilter" style="padding:10px;border:1px solid var(--line);border-radius:8px"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select><button class="open" id="searchStudents" type="button">Search</button></div>
+<div id="studentList" aria-live="polite">Student records will appear here after the database connection is configured.</div>
 </div>
 </section>
 <section id="view-content" class="module"><div class="heading"><div><div class="eyebrow">PUBLISHING WORKSPACE</div><h1>Website Content</h1><p class="sub">Edit the homepage banner, messaging and call-to-action. Drafts stay private; publishing updates the public homepage.</p></div><span class="status">Homepage CMS</span></div><div class="notice">Only plain text and a same-page CTA link are accepted here. This editor does not change website navigation, code, prices or other pages.</div><details style="border:1px solid var(--line);border-radius:10px;padding:13px"><summary style="font-weight:750;cursor:pointer">Hero slider — edit all 3 slides</summary><p style="font-size:12px;color:var(--muted);margin:8px 0">Edit the JSON fields. Keep exactly 3 slides; links should be section anchors, except the second button may use a mailto link.</p><textarea id="cmsHeroSlides" rows="17" spellcheck="false" style="display:block;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace"></textarea></details>
@@ -100,7 +107,65 @@ const KEY="yscmt_store_session";
 const $=id=>document.getElementById(id);
 function current(){try{return JSON.parse(sessionStorage.getItem(KEY)||"null")}catch{return null}}
 function showLogin(message){$("loginGate").hidden=false;$("app").hidden=true;if(message)$("loginError").textContent=message}
-function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students")loadStudents();if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+async function studentRequest(method, body, id, query){
+  const session=current();
+  if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
+  const params=new URLSearchParams();
+  if(id)params.set("id",id);
+  if(query&&query.q)params.set("q",query.q);
+  if(query&&query.status)params.set("status",query.status);
+  params.set("limit","50");
+  const url="/api/admin/students"+(params.toString()?"?"+params.toString():"");
+  const options={method,headers:{Authorization:"Bearer "+session.access_token}};
+  if(body){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+  const response=await fetch(url,options);
+  const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));
+  if(!response.ok)throw new Error(data.error||"Student request failed.");
+  return data;
+}
+async function loadStudents(){
+  const list=$("studentList"),notice=$("studentNotice"),connection=$("studentConnection");
+  if(!list)return;
+  list.textContent="Loading student records…";
+  if(connection)connection.textContent="Connecting…";
+  try{
+    const data=await studentRequest("GET",null,null,{q:$("studentSearch")?.value.trim()||"",status:$("studentStatusFilter")?.value||""});
+    const students=Array.isArray(data.students)?data.students:[];
+    if($("studentCount"))$("studentCount").textContent=String(students.length);
+    if(connection)connection.textContent="Database connected";
+    if(notice)notice.textContent="Student database connection is active. Student records are isolated from Revenue and Template Store data; profile changes are audit logged.";
+    if(!students.length){list.innerHTML='<p style="color:var(--muted);font-size:13px">No student records match this search. Register a student using the form above.</p>';return;}
+    list.innerHTML='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="text-align:left;border-bottom:1px solid var(--line)"><th style="padding:10px">Student</th><th style="padding:10px">Contact</th><th style="padding:10px">Status</th><th style="padding:10px">Action</th></tr></thead><tbody>'+students.map(function(student){
+      const id=htmlSafe(student.id),status=htmlSafe(student.status),next=status==="active"?"inactive":"active";
+      return '<tr style="border-bottom:1px solid var(--line)"><td style="padding:10px;min-width:170px"><strong>'+htmlSafe(student.full_name)+'</strong><div style="color:var(--muted);font-size:10px;margin-top:3px">'+htmlSafe(student.student_number)+'</div></td><td style="padding:10px;min-width:170px">'+htmlSafe(student.email||"—")+'<div style="color:var(--muted);font-size:10px;margin-top:3px">'+htmlSafe(student.phone||"—")+'</div></td><td style="padding:10px">'+status.replaceAll("_"," ")+'</td><td style="padding:10px"><button class="open" type="button" data-student-id="'+id+'" data-student-status="'+next+'">'+(next==="inactive"?"Deactivate":"Activate")+'</button></td></tr>';
+    }).join("")+'</tbody></table></div>';
+  }catch(error){
+    if(connection)connection.textContent="Not connected";
+    if(notice)notice.textContent=error.message;
+    if($("studentCount"))$("studentCount").textContent="—";
+    list.innerHTML='<p style="color:var(--muted);font-size:13px">'+htmlSafe(error.message)+'</p>';
+  }
+}
+async function createStudent(event){
+  event.preventDefault();
+  const message=$("studentFormMessage"),button=$("studentCreateButton");
+  message.textContent="Registering student…";button.disabled=true;
+  try{
+    const payload={full_name:$("studentFullName").value.trim(),email:$("studentEmail").value.trim()||null,phone:$("studentPhone").value.trim()||null};
+    const result=await studentRequest("POST",payload);
+    $("studentCreateForm").reset();
+    message.textContent="Student registered: "+result.student.student_number;
+    await loadStudents();
+  }catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+async function updateStudentStatus(button){
+  button.disabled=true;
+  try{await studentRequest("PATCH",{status:button.dataset.studentStatus},button.dataset.studentId);await loadStudents();}
+  catch(error){$("studentNotice").textContent=error.message;}
+  finally{button.disabled=false;}
+}
 function moneyNaira(kobo){return "₦"+(Number(kobo||0)/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
 async function loadReports(){const status=$("reportStatus"),cards=$("reportCards");if(!status||!cards)return;status.textContent="Loading report…";try{const s=current();const r=await fetch("/api/revenue?route=admin-reports",{headers:{Authorization:"Bearer "+s.access_token}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load report.");const b=d.business_directory||{},j=d.job_ads||{},p=d.featured_business_payments||{};const items=[["Businesses",b.total||0,(b.pending||0)+" pending · "+(b.approved||0)+" approved"],["Job Ads",j.total||0,(j.pending||0)+" pending · "+(j.approved||0)+" approved"],["Featured Listing Revenue",moneyNaira(p.gross_kobo||0),(p.paid_orders||0)+" verified paid orders"]];cards.innerHTML=items.map(x=>'<article class="card"><div class="eyebrow">'+htmlSafe(x[0])+'</div><h2 style="font-size:25px;margin:8px 0;color:var(--navy)">'+htmlSafe(x[1])+'</h2><p style="color:var(--muted);font-size:12px">'+htmlSafe(x[2])+'</p></article>').join("");status.textContent="Report generated "+new Date(d.generated_at).toLocaleString()+" · "+d.scope;}catch(e){status.textContent=e.message;}}
 async function loadActivity(){const status=$("activityStatus"),target=$("activityList");if(!status||!target)return;status.textContent="Loading activity…";try{const s=current();const r=await fetch("/api/revenue?route=admin-activity",{headers:{Authorization:"Bearer "+s.access_token}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load activity.");const rows=d.activity||[];target.innerHTML=rows.map(x=>'<div style="padding:12px 0;border-bottom:1px solid var(--line)"><strong>'+htmlSafe(x.action.replaceAll("_"," "))+'</strong><div style="font-size:11px;color:var(--muted)">'+htmlSafe(x.source)+' · '+htmlSafe(x.actor_user_id||"System")+' · '+htmlSafe(new Date(x.created_at).toLocaleString())+'</div><div style="font-size:12px;color:var(--muted);overflow-wrap:anywhere">'+htmlSafe(JSON.stringify(x.details||{}))+'</div></div>').join("")||"No recorded activity yet.";status.textContent=rows.length+" recent records (maximum 100).";}catch(e){status.textContent=e.message;}}
@@ -123,6 +188,12 @@ $("refreshSystemSettings")?.addEventListener("click",loadSystemSettings);
 $('staffList')?.addEventListener('click',async function(event){const save=event.target.closest('[data-save-role]'),toggle=event.target.closest('[data-toggle-staff]');if(!save&&!toggle)return;const userId=save?save.getAttribute('data-save-role'):toggle.getAttribute('data-toggle-staff');try{if(save){const select=Array.from($('staffList').querySelectorAll('[data-role]')).find(function(node){return node.getAttribute('data-role')===userId;});await staffRequest('PATCH',{user_id:userId,role:select.value});}else await staffRequest('PATCH',{user_id:userId,is_active:toggle.getAttribute('data-active')!=='true'});await loadStaff();}catch(error){$('staffMessage').textContent=error.message;}});
 
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
+$("studentCreateForm")?.addEventListener("submit",createStudent);
+$("refreshStudents")?.addEventListener("click",loadStudents);
+$("searchStudents")?.addEventListener("click",loadStudents);
+$("studentSearch")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();loadStudents();}});
+$("studentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-student-id]");if(button)updateStudentStatus(button);});
+
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.open)));
 $("signout").addEventListener("click",()=>{const s=current();sessionStorage.removeItem(KEY);if(s?.access_token){fetch("/api/public-config").then(r=>r.json()).then(c=>fetch(c.supabaseUrl.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:c.supabaseAnonKey,Authorization:"Bearer "+s.access_token}})).catch(()=>{});}location.href="/templates/account.html";});
 (async()=>{const s=current();if(!s?.access_token){showLogin("No active administrator session was found.");return;}try{const r=await fetch("/api/revenue?route=admin-session",{headers:{Authorization:"Bearer "+s.access_token}});const data=await r.json();if(!r.ok)throw new Error(data.error||"Your administrator session could not be verified.");$("userEmail").textContent=(data.user?.email||"Authorised administrator")+" · "+data.role.replaceAll("_"," ");$("loginGate").hidden=true;$("app").hidden=false;const permissions=data.permissions||{};const can=function(){return Array.from(arguments).some(function(permission){return permissions["*"]===true||permissions[permission]===true;});};const access={directory:can("directory.read","directory.manage"),jobs:can("jobs.read","jobs.manage"),store:can("templates.read","templates.manage"),orders:can("orders.read","orders.lookup","orders.manage"),chat:can("chat.read"),reports:can("reports.read"),activity:can("activity.read"),content:can("content.manage"),settings:data.role==="super_admin",students:data.role==="super_admin"};document.querySelectorAll(".superadmin-only").forEach(function(el){el.hidden=data.role!=="super_admin";});document.querySelectorAll("[data-view]").forEach(function(el){const name=el.dataset.view;el.hidden=name==="staff"?data.role!=="super_admin":name!=="overview"&&!access[name];});document.querySelectorAll("[data-open]").forEach(function(el){el.hidden=!access[el.dataset.open];});document.querySelectorAll(".grid .card").forEach(function(el){const action=el.querySelector("[data-open]");if(action)el.hidden=!access[action.dataset.open];});document.querySelectorAll(".module").forEach(function(el){const name=el.id.replace("view-","");if(name!=="overview"&&name!=="staff")el.hidden=!access[name];});if(data.role==="super_admin"){loadStaff();loadActivity();loadSystemSettings();}if(access.reports)loadReports();if(access.content)loadContent();else document.querySelector("#view-overview .sub").textContent="Your assigned administrator modules are shown here. Access is limited by your role permissions.";}catch(e){showLogin(e.message);}})();
