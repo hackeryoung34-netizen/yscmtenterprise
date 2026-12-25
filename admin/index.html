@@ -84,6 +84,26 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 <div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="studentCreateButton" type="submit">Register student</button><span id="studentFormMessage" class="muted" aria-live="polite"></span></div>
 </form>
 </div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Course Management</h2><span class="status">Academic catalogue · separate from Template Store</span></div>
+<form id="courseCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Course code<input id="courseCode" required maxlength="40" placeholder="e.g. CS101" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Course title<input id="courseTitle" required maxlength="180" placeholder="Course title" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<label style="font-size:12px;font-weight:700">Description<input id="courseDescription" maxlength="5000" placeholder="Optional course summary" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="courseCreateButton" type="submit">Create course</button><span id="courseFormMessage" aria-live="polite"></span></div>
+</form>
+<div id="courseList" style="margin-top:16px" aria-live="polite">Loading courses…</div>
+</div>
+<div class="card" style="margin-bottom:16px">
+<div class="section-head"><h2>Enrolment Management</h2><span class="status">Retakes supported · each attempt tracked separately</span></div>
+<form id="enrolmentCreateForm" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end">
+<label style="font-size:12px;font-weight:700">Student<select id="enrolStudent" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose student</option></select></label>
+<label style="font-size:12px;font-weight:700">Active course<select id="enrolCourse" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Choose course</option></select></label>
+<label style="font-size:12px;font-weight:700">Initial status<select id="enrolStatus" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="pending">Pending</option><option value="active">Active</option></select></label>
+<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="enrolCreateButton" type="submit">Create enrolment</button><span id="enrolFormMessage" aria-live="polite"></span></div>
+</form>
+<div id="enrolmentList" style="margin-top:16px" aria-live="polite">Loading enrolments…</div>
+</div>
 <div class="card">
 <div class="section-head"><h2>Student records</h2><button class="open" id="refreshStudents" type="button">Refresh records</button></div>
 <div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px"><input id="studentSearch" type="search" placeholder="Search name, email or student number" style="flex:1;min-width:220px;padding:10px;border:1px solid var(--line);border-radius:8px"><select id="studentStatusFilter" style="padding:10px;border:1px solid var(--line);border-radius:8px"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select><button class="open" id="searchStudents" type="button">Search</button></div>
@@ -107,7 +127,7 @@ const KEY="yscmt_store_session";
 const $=id=>document.getElementById(id);
 function current(){try{return JSON.parse(sessionStorage.getItem(KEY)||"null")}catch{return null}}
 function showLogin(message){$("loginGate").hidden=false;$("app").hidden=true;if(message)$("loginError").textContent=message}
-function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students")loadStudents();if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students"){loadStudents();loadCourses();loadEnrolments();loadEnrolmentOptions();}if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
 async function studentRequest(method, body, id, query){
   const session=current();
   if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
@@ -123,6 +143,46 @@ async function studentRequest(method, body, id, query){
   const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));
   if(!response.ok)throw new Error(data.error||"Student request failed.");
   return data;
+}
+async function academicRequest(resource,method,body,id,query){
+  const session=current();if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
+  const params=new URLSearchParams();if(id)params.set("id",id);if(query&&query.q)params.set("q",query.q);if(query&&query.status)params.set("status",query.status);params.set("limit","100");
+  const response=await fetch("/api/admin/student-"+resource+(params.toString()?"?"+params.toString():""),{method,headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));if(!response.ok)throw new Error(data.error||"Academic request failed.");return data;
+}
+async function loadCourses(){
+  const target=$("courseList");if(!target)return;target.textContent="Loading courses…";
+  try{const data=await academicRequest("courses","GET");const rows=data.courses||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Course</th><th style="text-align:left;padding:9px">Enrolments</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(c=>'<tr style="border-top:1px solid var(--line)"><td style="padding:9px"><strong>'+htmlSafe(c.title)+'</strong><div style="color:var(--muted);font-size:10px">'+htmlSafe(c.course_code)+'</div></td><td style="padding:9px">'+htmlSafe(c.enrolment_count)+'</td><td style="padding:9px">'+htmlSafe(c.status)+'</td><td style="padding:9px">'+(c.status==="draft"?'<button class="open" data-course-id="'+htmlSafe(c.id)+'" data-course-status="active">Publish</button>':c.status==="active"?'<button class="open" data-course-id="'+htmlSafe(c.id)+'" data-course-status="archived">Archive</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No academic courses yet. Create the approved course catalogue here; no Template Store products have been imported.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function loadEnrolmentOptions(){
+  try{const [students,courses]=await Promise.all([studentRequest("GET",null,null,{}),academicRequest("courses","GET")]);
+    $("enrolStudent").innerHTML='<option value="">Choose student</option>'+(students.students||[]).filter(s=>s.status==="active").map(s=>'<option value="'+htmlSafe(s.id)+'">'+htmlSafe(s.full_name)+' · '+htmlSafe(s.student_number)+'</option>').join("");
+    $("enrolCourse").innerHTML='<option value="">Choose course</option>'+(courses.courses||[]).filter(c=>c.status==="active").map(c=>'<option value="'+htmlSafe(c.id)+'">'+htmlSafe(c.course_code)+' · '+htmlSafe(c.title)+'</option>').join("");
+  }catch(e){$("enrolFormMessage").textContent=e.message;}
+}
+async function loadEnrolments(){
+  const target=$("enrolmentList");if(!target)return;target.textContent="Loading enrolments…";
+  try{const data=await academicRequest("enrolments","GET");const rows=data.enrolments||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Student</th><th style="text-align:left;padding:9px">Course</th><th style="text-align:left;padding:9px">Attempt</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(e=>{const next=e.status==="pending"?"active":e.status==="active"?"completed":"";return '<tr style="border-top:1px solid var(--line)"><td style="padding:9px">'+htmlSafe(e.full_name)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(e.student_number)+'</div></td><td style="padding:9px">'+htmlSafe(e.course_title)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(e.course_code)+'</div></td><td style="padding:9px">#'+htmlSafe(e.attempt_number)+'</td><td style="padding:9px">'+htmlSafe(e.status)+'</td><td style="padding:9px">'+(next?'<button class="open" data-enrolment-id="'+htmlSafe(e.id)+'" data-enrolment-status="'+next+'">'+(next==="active"?"Activate":"Complete")+'</button>':"—")+'</td></tr>';}).join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No enrolments yet. A student can be enrolled again in the same course; each attempt is tracked independently.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function createCourse(event){
+  event.preventDefault();const msg=$("courseFormMessage"),button=$("courseCreateButton");button.disabled=true;msg.textContent="Creating course…";
+  try{const result=await academicRequest("courses","POST",{course_code:$("courseCode").value, title:$("courseTitle").value,description:$("courseDescription").value});$("courseCreateForm").reset();msg.textContent="Course created: "+result.course.course_code;await loadCourses();await loadEnrolmentOptions();}
+  catch(e){msg.textContent=e.message;}finally{button.disabled=false;}
+}
+async function updateCourse(button){
+  button.disabled=true;try{await academicRequest("courses","PATCH",{status:button.dataset.courseStatus},button.dataset.courseId);await loadCourses();await loadEnrolmentOptions();}catch(e){$("courseFormMessage").textContent=e.message;}finally{button.disabled=false;}
+}
+async function createEnrolment(event){
+  event.preventDefault();const msg=$("enrolFormMessage"),button=$("enrolCreateButton");button.disabled=true;msg.textContent="Creating enrolment…";
+  try{const result=await academicRequest("enrolments","POST",{student_id:$("enrolStudent").value,course_id:$("enrolCourse").value,status:$("enrolStatus").value});msg.textContent="Enrolment created · attempt #"+result.enrolment.attempt_number;$("enrolmentCreateForm").reset();await loadEnrolments();}
+  catch(e){msg.textContent=e.message;}finally{button.disabled=false;}
+}
+async function updateEnrolment(button){
+  button.disabled=true;try{await academicRequest("enrolments","PATCH",{status:button.dataset.enrolmentStatus},button.dataset.enrolmentId);await loadEnrolments();}catch(e){$("enrolFormMessage").textContent=e.message;}finally{button.disabled=false;}
 }
 async function loadStudents(){
   const list=$("studentList"),notice=$("studentNotice"),connection=$("studentConnection");
@@ -189,6 +249,10 @@ $('staffList')?.addEventListener('click',async function(event){const save=event.
 
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
 $("studentCreateForm")?.addEventListener("submit",createStudent);
+$("courseCreateForm")?.addEventListener("submit",createCourse);
+$("enrolmentCreateForm")?.addEventListener("submit",createEnrolment);
+$("courseList")?.addEventListener("click",event=>{const button=event.target.closest("[data-course-id]");if(button)updateCourse(button);});
+$("enrolmentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-enrolment-id]");if(button)updateEnrolment(button);});
 $("refreshStudents")?.addEventListener("click",loadStudents);
 $("searchStudents")?.addEventListener("click",loadStudents);
 $("studentSearch")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();loadStudents();}});
