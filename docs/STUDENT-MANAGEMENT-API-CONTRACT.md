@@ -120,9 +120,23 @@ The first student-profile API slice is now implemented on `feature/student-manag
 - Create/update statements append an audit event in the same PostgreSQL statement. Responses are marked `no-store`.
 - The route reuses `api/revenue.js`; no new top-level Vercel function was added.
 
-This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The user confirmed on 25 December 2026 that students may repeat a course. Migration `004_course_retake_support.sql` is prepared on the feature branch; it has not yet been applied to Neon. The student-number format still requires confirmation before real onboarding.
+This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The user confirmed on 25 December 2026 that students may repeat a course. Migration `004_course_retake_support.sql` has been applied and verified on the Neon development branch. The student-number format still requires confirmation before real onboarding.
 
 
 ## Retake policy confirmed — 25 December 2026
 
-The user confirmed that a student may enrol in the same course more than once. Migration `004_course_retake_support.sql` is committed on `feature/student-management-admin`. It adds a positive `attempt_number`, assigns each new attempt sequentially under a per-student/course transaction lock, and replaces the old unique student/course pair with a unique student/course/attempt constraint. The migration is **prepared only** and has not been applied to Neon; applying it requires explicit approval because it changes a database constraint.
+The user confirmed that a student may enrol in the same course more than once. Migration `004_course_retake_support.sql` is committed on `feature/student-management-admin`. It adds a positive `attempt_number`, assigns each new attempt sequentially under a per-student/course transaction lock, and replaces the old unique student/course pair with a unique student/course/attempt constraint. The migration has been applied and verified on the Neon development branch. The database trigger assigns sequential attempt numbers under a transaction-scoped advisory lock; the application role retains SELECT/INSERT and no DELETE access.
+
+
+## Retake migration applied — 25 December 2026
+
+Migration `004_course_retake_support.sql` was applied in one transaction to Neon project `plain-shadow-37430540`, database `yscmt_students`, development branch `br-withered-leaf-bgqns6x6`. Verification confirmed:
+
+- `attempt_number` is a non-null integer with default 1 and a positive-value check.
+- The previous unique constraint on `(student_id, course_id)` is removed.
+- `(student_id, course_id, attempt_number)` is unique.
+- A BEFORE INSERT trigger allocates the next attempt number safely for each student/course pair.
+- The application role can SELECT and INSERT enrolments and cannot DELETE them.
+- Existing enrolment count remains zero; no student records were created or changed.
+
+The migration was applied only to development. No production environment variable, merge or deployment was changed.
