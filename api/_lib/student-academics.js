@@ -139,8 +139,8 @@ async function handler(req,res,deps){
   try{
     const auth=await authorize(req,res,deps);if(!auth)return;
     const sql=getStudentSql(),route=clean(req.query&&req.query.route,40);
-    if(route==="courses")return await courses(req,res,sql,auth.user.id);
-    if(route==="enrolments")return await enrolments(req,res,sql,auth.user.id);
+    if(route==="admin-student-courses")return await courses(req,res,sql,auth.user.id);
+    if(route==="admin-student-enrolments")return await enrolments(req,res,sql,auth.user.id);
     return send(res,404,{error:"Unknown student management route."});
   }catch(error){
     if(error&&error.code==="STUDENT_DATABASE_NOT_CONFIGURED")return send(res,503,{error:"The dedicated Student Management database is not configured."});
