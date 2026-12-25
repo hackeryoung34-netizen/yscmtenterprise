@@ -1,6 +1,6 @@
 # Student Management API Contract
 
-**Status:** Design only — not implemented or connected to production.
+**Status:** Phase 1 student-profile API implemented on the feature branch only; not connected to production.
 
 ## 1. Hosting and routing constraint
 
@@ -105,3 +105,18 @@ The approved dedicated Neon project now exists:
 The proposed server-only environment variable remains `STUDENT_DATABASE_URL`; it has **not** been configured in Vercel. The connection string/password must not be committed to GitHub or sent to browser code. Do not use the owner role for the application. Do not deploy or enable API writes until the Vercel connection is configured and the endpoint implementation and tests are reviewed.
 
 The database is currently an empty development database. The schema does not imply that any real student, course, payment, assessment or certificate records have been migrated.
+
+## Implemented feature-branch slice — 25 December 2026
+
+The first student-profile API slice is now implemented on `feature/student-management-admin`:
+
+- `GET /api/admin/students` — paginated search by name, email or student number; optional status filter.
+- `POST /api/admin/students` — create a student profile; student number is generated server-side.
+- `GET /api/admin/students?id=<uuid>` — read one student profile.
+- `PATCH /api/admin/students?id=<uuid>` — update name, email, phone or status; hard deletion is not supported.
+- Every request validates the existing Central Admin bearer session and requires `super_admin` on the server.
+- Student data uses only the dedicated `STUDENT_DATABASE_URL` client. Missing configuration returns a safe 503; no Revenue database fallback exists.
+- Create/update statements append an audit event in the same PostgreSQL statement. Responses are marked `no-store`.
+- The route reuses `api/revenue.js`; no new top-level Vercel function was added.
+
+This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The retake/repeat-enrolment policy and student-number format still require confirmation before enrolment workflows and real student onboarding.
