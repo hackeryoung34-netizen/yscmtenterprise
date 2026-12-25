@@ -57,7 +57,8 @@ The final public rewrite paths and query parameter names must match the existing
 
 - Record the authenticated admin UUID, action, target record, timestamp, and a minimal before/after change summary for every student-data mutation.
 - Never place full student contact details, credentials, payment credentials, or sensitive free-text content in audit JSON.
-- Use database constraints for unique student identifiers, foreign keys, enrolment uniqueness rules, and valid status values.
+- Use database constraints for unique student identifiers, foreign keys, unique enrolment attempt numbers per student/course, and valid status values.
+- A student may enrol in the same course more than once. Each retake is a separate enrolment row with its own `attempt_number`; attendance, assessment results and certificates must reference that exact enrolment.
 - Use transactions for multi-table changes that must succeed or fail together.
 - Do not hard-delete student records through ordinary admin endpoints. Use an approved archival/deactivation process with an audit trail.
 - Payment information is read-only and must be matched to a trusted, verified payment source. No endpoint may manually mark an invoice or payment as paid.
@@ -78,7 +79,7 @@ The final public rewrite paths and query parameter names must match the existing
 4. Super Admin with a valid session → permitted only for the route's allowed method.
 5. Missing student database configuration → `503`, with no Revenue database fallback.
 6. Invalid UUID, oversized payload, unknown fields, invalid enum, and malformed date → `400`.
-7. Duplicate student/enrolment constraints → safe `409`.
+7. Duplicate student identifiers or duplicate enrolment attempt numbers → safe `409`; separate retake attempts for the same student/course are permitted.
 8. Cross-student or cross-enrolment references that do not exist → safe `404` or `400` according to contract.
 9. Mutation creates an audit record in the student database.
 10. Responses contain no-store headers and no secret/internal fields.
@@ -89,7 +90,7 @@ The final public rewrite paths and query parameter names must match the existing
 
 Before implementation, confirm the dedicated Neon student database, student profile fields, student identifier policy, enrolment rules, and retention/deletion policy. Before release, require a reviewed migration, endpoint tests, authorization tests, and a separate explicit approval for merging to `main` and deploying.
 
-**Current state:** This document is a contract proposal only. No Neon project, database, environment variable, migration, API endpoint, or production deployment was created or changed.
+**Historical note:** This document began as a contract proposal. The Neon development database and Phase 1 student-profile API have since been provisioned/implemented as recorded below.
 
 ## Provisioned database target — 20 December 2026
 
@@ -119,4 +120,9 @@ The first student-profile API slice is now implemented on `feature/student-manag
 - Create/update statements append an audit event in the same PostgreSQL statement. Responses are marked `no-store`.
 - The route reuses `api/revenue.js`; no new top-level Vercel function was added.
 
-This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The retake/repeat-enrolment policy and student-number format still require confirmation before enrolment workflows and real student onboarding.
+This slice does **not** yet implement course, enrolment, attendance, assessment, certificate or payment endpoints, nor does it configure Vercel environment variables or deploy. The user confirmed on 25 December 2026 that students may repeat a course. Migration `004_course_retake_support.sql` is prepared on the feature branch; it has not yet been applied to Neon. The student-number format still requires confirmation before real onboarding.
+
+
+## Retake policy confirmed — 25 December 2026
+
+The user confirmed that a student may enrol in the same course more than once. Migration `004_course_retake_support.sql` is committed on `feature/student-management-admin`. It adds a positive `attempt_number`, assigns each new attempt sequentially under a per-student/course transaction lock, and replaces the old unique student/course pair with a unique student/course/attempt constraint. The migration is **prepared only** and has not been applied to Neon; applying it requires explicit approval because it changes a database constraint.
