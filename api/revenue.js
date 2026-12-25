@@ -568,7 +568,17 @@ async function studentMe(req,res){
         'course_title',c.title,
         'status',e.status,
         'attempt_number',e.attempt_number,
-        'enrolled_at',e.enrolled_at
+        'enrolled_at',e.enrolled_at,
+        'sessions',coalesce((select json_agg(json_build_object(
+          'session_id',cs.id,
+          'session_title',cs.title,
+          'starts_at',cs.starts_at,
+          'ends_at',cs.ends_at,
+          'attendance_status',ar.status,
+          'attendance_notes',ar.notes
+        ) order by cs.starts_at desc) from public.class_sessions cs
+          left join public.attendance_records ar on ar.session_id=cs.id and ar.enrolment_id=e.id
+          where cs.course_id=e.course_id and e.status in ('active','completed')),'[]'::json)
       ) order by e.enrolled_at desc) from public.enrolments e
         join public.courses c on c.id=e.course_id
         where e.student_id=s.id),'[]'::json) as enrolments
@@ -626,7 +636,7 @@ module.exports=async function handler(req,res){
     if(route==="student-me")return await studentMe(req,res);
     if(route==="academy-courses")return await academyCourses(req,res);
     if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
-    if(route==="admin-student-courses"||route==="admin-student-enrolments")return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
+    if(route==="admin-student-courses"||route==="admin-student-enrolments"||route==="admin-student-sessions"||route==="admin-student-attendance")return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="featured-init")return await featuredPaymentInit(req,res,getRevenueSql());
     if(route==="featured-verify")return await featuredPaymentVerify(req,res,getRevenueSql());
     if(route==="featured-webhook")return await featuredPaymentWebhook(req,res,getRevenueSql());
