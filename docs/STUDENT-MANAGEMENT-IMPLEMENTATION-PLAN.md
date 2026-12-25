@@ -94,7 +94,7 @@ The user approved provisioning the dedicated Neon student database and its initi
 
 1. Confirm student-number format and whether repeat enrolments/retakes must be supported before student records are entered.
 2. Implement the server-only Neon client and Super-Admin-only student API routes using the existing Central Admin authentication.
-3. Add `STUDENT_DATABASE_URL` to the correct Vercel environment only after Vercel project access is restored and the user separately approves that production configuration change.
+3. Configure `STUDENT_DATABASE_URL` as a sensitive Production-only Vercel variable after the dedicated Neon production branch is created and verified.
 4. Add automated API authorization, validation, audit and database-isolation tests.
 5. Review and approve merge/deployment separately.
 
@@ -111,7 +111,7 @@ The first Student Admin Dashboard implementation slice has been added to `featur
 - Connected the Admin Portal Student Admin Dashboard to the profile API with registration, search, refresh and activate/deactivate controls.
 - Added build-check assertions for route wiring, server-side Super Admin enforcement, separate DB client, no-store responses and audit writes.
 
-**Not yet complete:** course and enrolment management, attendance, assessments, certificate workflows, verified-payment read-only integration, and full automated API tests. The Vercel preview build is pending at the time of this update. No production environment variable has been configured and no merge to `main` or production deployment has been performed.
+**Not yet complete:** course and enrolment management, attendance, assessments, certificate workflows, verified-payment read-only integration, and full automated API tests. The Vercel preview build is pending at the time of this update. The dedicated Neon production branch and Production-only Vercel `STUDENT_DATABASE_URL` are now provisioned. The feature branch has not been merged to `main` and no production deployment has been triggered.
 
 The user confirmed that a student may repeat a course. Migration `004_course_retake_support.sql` has been applied and verified on the Neon development branch. It assigns each enrolment a distinct attempt number and preserves enrolment-specific attendance/results/certificates. The final student-number format remains to be confirmed before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
 
@@ -124,3 +124,14 @@ The user confirmed that students may repeat the same course. A development migra
 ## Progress update — retake migration applied
 
 Migration `004_course_retake_support.sql` was successfully applied transactionally to the dedicated Neon development database. The old one-course-per-student uniqueness rule is replaced by a unique attempt number per student/course, with a database trigger allocating sequential attempts safely. Schema and application-role privileges were verified; the enrolment table remains empty. Production has not been touched.
+
+
+## Production preparation — 25 December 2026
+
+- Created Neon branch `production` (`br-dark-mouse-bg6x7ew2`) from the verified development branch. It contains the reviewed schema and uses the dedicated `yscmt_student_app` role.
+- Added Vercel environment variable `STUDENT_DATABASE_URL` as a sensitive secret, scoped to the `production` target only. The connection string is never committed or shown in logs.
+- Added Super-Admin-only course and enrolment APIs on this feature branch, with server-side validation, audit events, status transition rules and sequential retake support.
+- Connected Course Management and Enrolment Management forms/lists to the Admin Portal Student Admin Dashboard. Courses are created manually by Super Admin; no unverified catalogue or Template Store products are imported.
+- Added Vercel rewrites and build-check assertions for the new API routes.
+
+**Release gate:** The current feature branch is still separate from `main`. The latest feature preview builds must be checked, the full source/courses policy reviewed, and the merged production deployment verified before describing the Student Management module as live. No production data has been entered.
