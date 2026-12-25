@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import pg from "pg";
 import nodemailer from "nodemailer";
 
@@ -71,6 +71,7 @@ export const auth = betterAuth({
     autoSignIn: false,
     minPasswordLength: 12,
     maxPasswordLength: 100,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendPortalMail({
         to: user.email,
@@ -138,6 +139,20 @@ export const auth = betterAuth({
         }
       }
     }
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email" || ctx.path === "/reset-password" || ctx.path === "/change-password") {
+        const password = ctx.body && (ctx.body.password || ctx.body.newPassword);
+        if (typeof password !== "string" || password.length < 12 || password.length > 100 ||
+            !/[A-Z]/.test(password) || !/[a-z]/.test(password) ||
+            !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+          throw new APIError("BAD_REQUEST", {
+            message: "Use 12–100 characters with uppercase, lowercase, a number and a special character."
+          });
+        }
+      }
+    })
   },
   rateLimit: {
     enabled: true,
