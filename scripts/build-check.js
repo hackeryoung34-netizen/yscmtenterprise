@@ -57,7 +57,9 @@ try {
     ["/api/student/me", "/api/revenue?route=student-me"],
     ["/api/admin/students", "/api/revenue?route=admin-students"],
     ["/api/admin/student-courses", "/api/revenue?route=admin-student-courses"],
-    ["/api/admin/student-enrolments", "/api/revenue?route=admin-student-enrolments"]
+    ["/api/admin/student-enrolments", "/api/revenue?route=admin-student-enrolments"],
+    ["/api/admin/student-sessions", "/api/revenue?route=admin-student-sessions"],
+    ["/api/admin/student-attendance", "/api/revenue?route=admin-student-attendance"]
   ]);
   for (const [source, destination] of requiredRoutes) {
     const rule = rewrites.find((item) => item.source === source);
@@ -112,7 +114,12 @@ const studentApiGuards = [
   ["Student mutations write audit records", studentApiSource.includes("student_admin_audit_logs")],
   ["Course and enrolment APIs require Super Admin", studentAcademicSource.includes('auth.role!=="super_admin"')],
   ["Course and enrolment mutations are audit logged", studentAcademicSource.includes("student_admin_audit_logs")],
-  ["Course retakes use database-assigned attempt numbers", studentAcademicSource.includes("attempt_number") && !studentAcademicSource.includes("body.attempt_number")]
+  ["Course retakes use database-assigned attempt numbers", studentAcademicSource.includes("attempt_number") && !studentAcademicSource.includes("body.attempt_number")],
+  ["Class sessions and attendance share the Super Admin academic API", revenueSource.includes('route==="admin-student-sessions"') && revenueSource.includes('route==="admin-student-attendance"') && studentAcademicSource.includes('route==="admin-student-sessions"') && studentAcademicSource.includes('route==="admin-student-attendance"')],
+  ["Class session and attendance mutations are audit logged", studentAcademicSource.includes("class_session.created") && studentAcademicSource.includes("attendance.recorded") && studentAcademicSource.includes("student_admin_audit_logs")],
+  ["Attendance is constrained to an active enrolment in the session course", studentAcademicSource.includes("e.course_id=cs.course_id") && studentAcademicSource.includes("e.status='active'") && studentAcademicSource.includes("on conflict(session_id,enrolment_id)")],
+  ["Class session times require an explicit timezone and valid duration", studentAcademicSource.includes("function validDateTime(value)") && studentAcademicSource.includes("Date.parse(endsAt)<=Date.parse(startsAt)")],
+  ["Student schedule and attendance are scoped to the authenticated student", revenueSource.includes("where e.student_id=s.id") && revenueSource.includes("s.auth_user_id=${session.user.id}::uuid") && revenueSource.includes("attendance_status")],
 ];
 for (const [label, ok] of studentApiGuards) {
   if (!ok) {
