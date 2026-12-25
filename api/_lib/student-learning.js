@@ -38,7 +38,7 @@ async function studentAssessments(req,res){
     ) order by a.created_at desc),'[]'::json) as assessments
     from public.enrolments e join public.courses c on c.id=e.course_id
     join public.assessments a on a.course_id=e.course_id and a.status in ('published','closed')
-    where e.student_id=${access.student.id}::uuid and e.status='active'`;
+    where e.student_id=${access.student.id}::uuid and e.status in ('active','completed')`;
     const certificates=await access.sql`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
       from public.certificates where student_id=${access.student.id}::uuid order by issued_at desc`;
     return send(res,200,{assessments:rows[0].assessments||[],certificates});
