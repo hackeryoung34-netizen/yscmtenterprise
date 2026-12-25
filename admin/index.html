@@ -130,7 +130,7 @@ main{min-width:0;padding:28px clamp(16px,3vw,36px) 38px}.heading{display:flex;al
 <label style="font-size:12px;font-weight:700">Maximum score (assignment/exam)<input id="assessmentMaxScore" type="number" min="1" max="100000" step="0.01" value="100" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
 <label style="font-size:12px;font-weight:700">Pass mark (%)<input id="assessmentPass" type="number" min="0" max="100" step="0.01" value="50" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
 <label style="font-size:12px;font-weight:700">Maximum quiz attempts<input id="assessmentAttempts" type="number" min="1" max="10" value="1" required style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
-<label style="font-size:12px;font-weight:700">Time limit (minutes, optional)<input id="assessmentTime" type="number" min="1" max="240" placeholder="No limit" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px"></label>
+
 <div id="quizQuestionEditor" style="grid-column:1/-1">
 <label style="font-size:12px;font-weight:700">Quiz questions (JSON, quiz only)</label>
 <textarea id="assessmentQuestions" rows="8" spellcheck="false" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,monospace" placeholder='[{"question_text":"What does CPU stand for?","points":1,"options":[{"option_text":"Central Processing Unit","is_correct":true},{"option_text":"Computer Personal Unit","is_correct":false}]}]'></textarea>
@@ -303,7 +303,7 @@ async function loadAssessments(){
 async function createAssessment(event){
   event.preventDefault();const button=$("assessmentCreateButton"),message=$("assessmentFormMessage");button.disabled=true;message.textContent="Saving draft…";
   try{
-    const type=$("assessmentType").value,body={course_id:$("assessmentCourse").value,title:$("assessmentTitle").value.trim(),assessment_type:type,passing_score:Number($("assessmentPass").value),max_attempts:Number($("assessmentAttempts").value),time_limit_minutes:$("assessmentTime").value?Number($("assessmentTime").value):null};
+    const type=$("assessmentType").value,body={course_id:$("assessmentCourse").value,title:$("assessmentTitle").value.trim(),assessment_type:type,passing_score:Number($("assessmentPass").value),max_attempts:Number($("assessmentAttempts").value),time_limit_minutes:null};
     if(type==="quiz")body.questions=JSON.parse($("assessmentQuestions").value);
     else body.max_score=Number($("assessmentMaxScore").value);
     const result=await academicRequest("assessments","POST",body);
