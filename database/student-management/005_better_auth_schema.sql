@@ -5,6 +5,10 @@
 -- The application role receives DML only on student_auth tables and column-scoped
 -- access to public.students (email/id/status/auth_user_id).
 
+CREATE UNIQUE INDEX IF NOT EXISTS students_email_unique_lower_idx
+  ON public.students(lower(email))
+  WHERE email IS NOT NULL AND btrim(email) <> '';
+
 CREATE SCHEMA IF NOT EXISTS student_auth;
 
 CREATE TABLE IF NOT EXISTS student_auth."user" (
