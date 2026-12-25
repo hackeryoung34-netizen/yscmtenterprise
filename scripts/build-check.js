@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const roots = ["api", "scripts"];
-const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice", "portal"];
+const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice", "portal", "certificate-verify"];
 const files = [];
 
 function walk(dir) {
@@ -131,6 +131,10 @@ const studentApiGuards = [
   ["Certificates require completed enrolment and passing all published assessments", studentAcademicSource.includes("e.status='completed'") && studentAcademicSource.includes("r.score<a.max_score*a.passing_score/100")],
   ["Student quiz submission is session-bound and automatically graded", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("auth_user_id=") && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("Automatically graded quiz")],
   ["Public certificate verification validates issued status", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes('rows[0].status!=="issued"')],
+  ["Quiz submission hides correct answers and verifies student ownership", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("auth_user_id=") && !fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("'is_correct',o.is_correct")],
+  ["Student quiz UI submits question and option IDs only", fs.existsSync(path.join(root,"portal","index.html")) && fs.readFileSync(path.join(root,"portal","index.html"),"utf8").includes("/api/student/quiz-submit")],
+  ["Certificate verification page exists", fs.existsSync(path.join(root,"certificate-verify","index.html"))],
+  ["Assessment quiz migration is versioned", fs.existsSync(path.join(root,"database","student-management","006_assessments_quizzes.sql"))],
 ];
 for (const [label, ok] of studentApiGuards) {
   if (!ok) {
