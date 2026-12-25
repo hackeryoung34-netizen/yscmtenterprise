@@ -138,6 +138,7 @@ const studentAuthGuards = [
   ["Student registration is limited to an active pre-created student record", studentAuthSource.includes("status='active'") && studentAuthSource.includes("auth_user_id is null")],
   ["Student registration requires email verification", studentAuthSource.includes("requireEmailVerification: true") && studentAuthSource.includes("sendOnSignUp: true")],
   ["Student passwords require at least 12 characters", studentAuthSource.includes("minPasswordLength: 12")],
+  ["Student password complexity is enforced on the server", studentAuthSource.includes("createAuthMiddleware") && studentAuthSource.includes("!/[A-Z]/.test(password)")],
   ["Student authentication uses UUID identifiers", studentAuthSource.includes('generateId: "uuid"')],
   ["Student auth has explicit production trusted origins", studentAuthSource.includes("https://www.yscmtenterprise.ng") && studentAuthSource.includes("https://yscmtenterprise.ng")],
   ["Student auth API disables body parsing for Better Auth", studentAuthRouteSource.includes("bodyParser: false")],
