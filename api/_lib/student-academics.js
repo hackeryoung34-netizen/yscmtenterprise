@@ -144,36 +144,36 @@ async function assessments(req,res,sql,actorId){
   if(req.method==="GET"){
     const courseId=clean(req.query&&req.query.course_id,36);
     if(courseId&&!validUuid(courseId))return send(res,400,{error:"Invalid course ID."});
-    const rows=await sql\`select a.id::text as id,a.course_id::text as course_id,a.title,a.assessment_type,a.max_score,a.passing_score,a.max_attempts,a.time_limit_minutes,a.status,a.created_at,c.course_code,c.title as course_title,
+    const rows=await sql`select a.id::text as id,a.course_id::text as course_id,a.title,a.assessment_type,a.max_score,a.passing_score,a.max_attempts,a.time_limit_minutes,a.status,a.created_at,c.course_code,c.title as course_title,
       (select count(*)::int from public.assessment_questions q where q.assessment_id=a.id) as question_count,
       (select count(*)::int from public.assessment_results r where r.assessment_id=a.id) as result_count
       from public.assessments a join public.courses c on c.id=a.course_id
-      where (\${id||null}::uuid is null or a.id=\${id||null}::uuid)
-        and (\${courseId||null}::uuid is null or a.course_id=\${courseId||null}::uuid)
-      order by a.created_at desc limit 100\`;
+      where (${id||null}::uuid is null or a.id=${id||null}::uuid)
+        and (${courseId||null}::uuid is null or a.course_id=${courseId||null}::uuid)
+      order by a.created_at desc limit 100`;
     return send(res,200,{assessments:rows});
   }
   if(id){
     if(req.method!=="PATCH"){res.setHeader("Allow","GET, POST, PATCH");return send(res,405,{error:"Method not allowed."});}
     const body=bodyObject(req),status=clean(body&&body.status,20);
     if(!body||Object.keys(body).length!==1||!["published","closed"].includes(status))return send(res,400,{error:"Only publish or close is allowed."});
-    const existing=await sql\`select id,status,assessment_type from public.assessments where id=\${id}::uuid\`;
+    const existing=await sql`select id,status,assessment_type from public.assessments where id=${id}::uuid`;
     if(!existing[0])return send(res,404,{error:"Assessment not found."});
     if(existing[0].status==="closed"||existing[0].status===status)return send(res,409,{error:"Assessment already closed or in requested state."});
     if(status==="published"&&existing[0].assessment_type==="quiz"){
-      const valid=await sql\`select count(*)::int as question_count,count(*) filter(where option_count<2 or correct_count<>1)::int as invalid_questions
+      const valid=await sql`select count(*)::int as question_count,count(*) filter(where option_count<2 or correct_count<>1)::int as invalid_questions
         from (select q.id,count(o.id)::int as option_count,count(o.id) filter(where o.is_correct)::int as correct_count
           from public.assessment_questions q left join public.assessment_options o on o.question_id=q.id
-          where q.assessment_id=\${id}::uuid group by q.id) checked\`;
+          where q.assessment_id=${id}::uuid group by q.id) checked`;
       if(!valid[0]||valid[0].question_count<1||valid[0].invalid_questions>0)return send(res,409,{error:"Quiz needs questions with 2–6 options and exactly one correct answer each."});
     }
-    const rows=await sql\`with changed as (
-      update public.assessments set status=\${status} where id=\${id}::uuid and status='draft'
+    const rows=await sql`with changed as (
+      update public.assessments set status=${status} where id=${id}::uuid and status='draft'
       returning id,course_id,title,assessment_type,max_score,passing_score,max_attempts,time_limit_minutes,status,created_at
     ), logged as (
       insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-      select \${actorId}::uuid,'assessment.'||status,'assessment',id,jsonb_build_object('status',status) from changed returning id
-    ) select * from changed\`;
+      select ${actorId}::uuid,'assessment.'||status,'assessment',id,jsonb_build_object('status',status) from changed returning id
+    ) select * from changed`;
     return rows[0]?send(res,200,{assessment:rows[0]}):send(res,409,{error:"Only draft assessments can be published."});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
@@ -199,13 +199,13 @@ async function assessments(req,res,sql,actorId){
   const maxScore=type==="quiz"?total:Number(body.max_score);
   if(!Number.isFinite(maxScore)||maxScore<=0||maxScore>100000)return send(res,400,{error:"Enter a valid maximum score."});
   const payload=JSON.stringify((questions||[]).map(q=>({question_text:q.question_text.trim(),points:q.points,position:q.position,options:q.options})));
-  const rows=await sql\`with created as (
+  const rows=await sql`with created as (
     insert into public.assessments(course_id,title,assessment_type,max_score,passing_score,max_attempts,time_limit_minutes,status)
-    select c.id,\${title},\${type},\${maxScore},\${passing},\${attempts},\${timeLimit},'draft'
-    from public.courses c where c.id=\${courseId}::uuid and c.status='active'
+    select c.id,${title},${type},${maxScore},${passing},${attempts},${timeLimit},'draft'
+    from public.courses c where c.id=${courseId}::uuid and c.status='active'
     returning id,course_id,title,assessment_type,max_score,passing_score,max_attempts,time_limit_minutes,status,created_at
   ), question_data as (
-    select * from jsonb_to_recordset(\${payload}::jsonb) as q(question_text text,points numeric,position integer,options jsonb)
+    select * from jsonb_to_recordset(${payload}::jsonb) as q(question_text text,points numeric,position integer,options jsonb)
   ), inserted_questions as (
     insert into public.assessment_questions(assessment_id,question_text,points,position)
     select a.id,q.question_text,q.points,q.position from created a cross join question_data q
@@ -218,65 +218,65 @@ async function assessments(req,res,sql,actorId){
     returning id
   ), logged as (
     insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-    select \${actorId}::uuid,'assessment.created','assessment',id,jsonb_build_object('type',assessment_type,'question_count',(select count(*) from inserted_questions)) from created returning id
-  ) select a.*,(select count(*)::int from inserted_questions) as question_count from created a\`;
+    select ${actorId}::uuid,'assessment.created','assessment',id,jsonb_build_object('type',assessment_type,'question_count',(select count(*) from inserted_questions)) from created returning id
+  ) select a.*,(select count(*)::int from inserted_questions) as question_count from created a`;
   return rows[0]?send(res,201,{assessment:rows[0]}):send(res,409,{error:"The selected course is inactive or unavailable."});
 }
 async function results(req,res,sql,actorId){
   if(req.method==="GET"){
     const assessmentId=clean(req.query&&req.query.assessment_id,36),enrolmentId=clean(req.query&&req.query.enrolment_id,36);
     if((assessmentId&&!validUuid(assessmentId))||(enrolmentId&&!validUuid(enrolmentId)))return send(res,400,{error:"Invalid assessment or enrolment ID."});
-    const rows=await sql\`select r.id::text as id,r.assessment_id::text as assessment_id,r.enrolment_id::text as enrolment_id,r.course_id::text as course_id,r.score,r.feedback,r.graded_at,
+    const rows=await sql`select r.id::text as id,r.assessment_id::text as assessment_id,r.enrolment_id::text as enrolment_id,r.course_id::text as course_id,r.score,r.feedback,r.graded_at,
       a.title as assessment_title,a.assessment_type,a.max_score,a.passing_score,s.full_name,s.student_number,c.title as course_title
       from public.assessment_results r join public.assessments a on a.id=r.assessment_id
       join public.enrolments e on e.id=r.enrolment_id join public.students s on s.id=e.student_id
       join public.courses c on c.id=r.course_id
-      where (\${assessmentId||null}::uuid is null or r.assessment_id=\${assessmentId||null}::uuid)
-        and (\${enrolmentId||null}::uuid is null or r.enrolment_id=\${enrolmentId||null}::uuid)
-      order by r.graded_at desc limit 200\`;
+      where (${assessmentId||null}::uuid is null or r.assessment_id=${assessmentId||null}::uuid)
+        and (${enrolmentId||null}::uuid is null or r.enrolment_id=${enrolmentId||null}::uuid)
+      order by r.graded_at desc limit 200`;
     return send(res,200,{results:rows});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
   const body=bodyObject(req),assessmentId=body&&body.assessment_id,enrolmentId=body&&body.enrolment_id,score=Number(body&&body.score),feedback=clean(body&&body.feedback,3000);
   if(!body||Object.keys(body).some(k=>!["assessment_id","enrolment_id","score","feedback"].includes(k))||!validUuid(assessmentId)||!validUuid(enrolmentId)||!Number.isFinite(score)||score<0)return send(res,400,{error:"Provide assessment, enrolment, score and feedback."});
-  const rows=await sql\`with eligible as (
+  const rows=await sql`with eligible as (
     select a.id as assessment_id,e.id as enrolment_id,a.course_id,a.max_score
     from public.assessments a join public.enrolments e on e.course_id=a.course_id
     join public.students s on s.id=e.student_id
-    where a.id=\${assessmentId}::uuid and e.id=\${enrolmentId}::uuid
+    where a.id=${assessmentId}::uuid and e.id=${enrolmentId}::uuid
       and a.assessment_type in ('assignment','exam') and a.status in ('published','closed')
-      and e.status in ('active','completed') and s.status='active' and \${score}<=a.max_score
+      and e.status in ('active','completed') and s.status='active' and ${score}<=a.max_score
   ), saved as (
     insert into public.assessment_results(assessment_id,enrolment_id,course_id,score,graded_by,feedback)
-    select assessment_id,enrolment_id,course_id,\${score},\${actorId}::uuid,\${feedback} from eligible
+    select assessment_id,enrolment_id,course_id,${score},${actorId}::uuid,${feedback} from eligible
     on conflict(assessment_id,enrolment_id) do update set score=excluded.score,graded_by=excluded.graded_by,feedback=excluded.feedback,graded_at=now()
     returning id,assessment_id,enrolment_id,course_id,score,feedback,graded_at
   ), logged as (
     insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-    select \${actorId}::uuid,'assessment_result.graded','assessment_result',id,jsonb_build_object('assessment_id',assessment_id,'enrolment_id',enrolment_id,'score',score) from saved returning id
-  ) select * from saved\`;
+    select ${actorId}::uuid,'assessment_result.graded','assessment_result',id,jsonb_build_object('assessment_id',assessment_id,'enrolment_id',enrolment_id,'score',score) from saved returning id
+  ) select * from saved`;
   return rows[0]?send(res,200,{result:rows[0]}):send(res,409,{error:"Assessment must be published or closed, the student actively enrolled, and score within maximum."});
 }
 async function certificates(req,res,sql,actorId){
   const id=clean(req.query&&req.query.id,36);
   if(id&&!validUuid(id))return send(res,400,{error:"Invalid certificate ID."});
   if(req.method==="GET"){
-    const rows=await sql\`select cert.id::text as id,cert.enrolment_id::text as enrolment_id,cert.student_id::text as student_id,cert.course_id::text as course_id,
+    const rows=await sql`select cert.id::text as id,cert.enrolment_id::text as enrolment_id,cert.student_id::text as student_id,cert.course_id::text as course_id,
       cert.certificate_number,cert.verification_code,cert.status,cert.issued_at,cert.revoked_at,s.full_name,s.student_number,c.course_code,c.title as course_title
       from public.certificates cert join public.students s on s.id=cert.student_id join public.courses c on c.id=cert.course_id
-      where (\${id||null}::uuid is null or cert.id=\${id||null}::uuid) order by cert.issued_at desc limit 200\`;
+      where (${id||null}::uuid is null or cert.id=${id||null}::uuid) order by cert.issued_at desc limit 200`;
     return send(res,200,{certificates:rows});
   }
   if(id){
     if(req.method!=="PATCH"){res.setHeader("Allow","GET, POST, PATCH");return send(res,405,{error:"Method not allowed."});}
     const body=bodyObject(req);if(!body||body.status!=="revoked"||Object.keys(body).length!==1)return send(res,400,{error:"Only certificate revocation is supported."});
-    const rows=await sql\`with changed as (
-      update public.certificates set status='revoked',revoked_at=now() where id=\${id}::uuid and status='issued'
+    const rows=await sql`with changed as (
+      update public.certificates set status='revoked',revoked_at=now() where id=${id}::uuid and status='issued'
       returning id,certificate_number,verification_code,status,revoked_at
     ), logged as (
       insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-      select \${actorId}::uuid,'certificate.revoked','certificate',id,jsonb_build_object('certificate_number',certificate_number) from changed returning id
-    ) select * from changed\`;
+      select ${actorId}::uuid,'certificate.revoked','certificate',id,jsonb_build_object('certificate_number',certificate_number) from changed returning id
+    ) select * from changed`;
     return rows[0]?send(res,200,{certificate:rows[0]}):send(res,404,{error:"Issued certificate not found."});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST, PATCH");return send(res,405,{error:"Method not allowed."});}
@@ -284,23 +284,23 @@ async function certificates(req,res,sql,actorId){
   if(!body||Object.keys(body).length!==1||!validUuid(enrolmentId))return send(res,400,{error:"Select a valid completed enrolment."});
   const number="YSCMT-"+new Date().getUTCFullYear()+"-"+randomBytes(4).toString("hex").toUpperCase();
   const code=randomBytes(16).toString("hex").toUpperCase();
-  const rows=await sql\`with eligible as (
+  const rows=await sql`with eligible as (
     select e.id as enrolment_id,e.student_id,e.course_id from public.enrolments e
     join public.students s on s.id=e.student_id and s.status='active'
-    where e.id=\${enrolmentId}::uuid and e.status='completed'
+    where e.id=${enrolmentId}::uuid and e.status='completed'
       and exists(select 1 from public.assessments a where a.course_id=e.course_id and a.status in ('published','closed'))
       and not exists(select 1 from public.assessments a left join public.assessment_results r on r.assessment_id=a.id and r.enrolment_id=e.id
         where a.course_id=e.course_id and a.status in ('published','closed')
           and (r.id is null or r.score<a.max_score*a.passing_score/100))
   ), issued as (
     insert into public.certificates(enrolment_id,student_id,course_id,certificate_number,verification_code,issued_by)
-    select enrolment_id,student_id,course_id,\${number},\${code},\${actorId}::uuid from eligible
+    select enrolment_id,student_id,course_id,${number},${code},${actorId}::uuid from eligible
     returning id,enrolment_id,student_id,course_id,certificate_number,verification_code,status,issued_at
   ), logged as (
     insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-    select \${actorId}::uuid,'certificate.issued','certificate',id,jsonb_build_object('certificate_number',certificate_number,'enrolment_id',enrolment_id) from issued returning id
+    select ${actorId}::uuid,'certificate.issued','certificate',id,jsonb_build_object('certificate_number',certificate_number,'enrolment_id',enrolment_id) from issued returning id
   ) select i.*,s.full_name,c.title as course_title,s.student_number from issued i
-    join public.students s on s.id=i.student_id join public.courses c on c.id=i.course_id\`;
+    join public.students s on s.id=i.student_id join public.courses c on c.id=i.course_id`;
   return rows[0]?send(res,201,{certificate:rows[0]}):send(res,409,{error:"Certificate requires a completed enrolment, at least one published/closed assessment, and a passing result in every assessment."});
 }
 
