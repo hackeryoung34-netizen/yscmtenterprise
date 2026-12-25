@@ -15,7 +15,7 @@ async function verifiedStudent(req){
   if(!session||!session.user)return {error:"Please sign in to your Student Portal account.",status:401};
   if(session.user.emailVerified!==true)return {error:"Verify your email address before continuing.",status:403};
   const sql=getStudentSql();
-  const rows=await sql\`select id::text as id,full_name,student_number from public.students where auth_user_id=\${session.user.id}::uuid and status='active' limit 1\`;
+  const rows=await sql`select id::text as id,full_name,student_number from public.students where auth_user_id=${session.user.id}::uuid and status='active' limit 1`;
   if(!rows[0])return {error:"This account is not linked to an active YSCMT student record.",status:403};
   return {sql,session,student:rows[0]};
 }
@@ -24,7 +24,7 @@ async function studentAssessments(req,res){
   try{
     const access=await verifiedStudent(req);
     if(access.error)return send(res,access.status,{error:access.error});
-    const rows=await access.sql\`select coalesce(json_agg(json_build_object(
+    const rows=await access.sql`select coalesce(json_agg(json_build_object(
       'assessment_id',a.id,'enrolment_id',e.id,'course_code',c.course_code,'course_title',c.title,
       'title',a.title,'assessment_type',a.assessment_type,'assessment_status',a.status,'max_score',a.max_score,
       'passing_score',a.passing_score,'max_attempts',a.max_attempts,'time_limit_minutes',a.time_limit_minutes,
@@ -38,9 +38,9 @@ async function studentAssessments(req,res){
     ) order by a.created_at desc),'[]'::json) as assessments
     from public.enrolments e join public.courses c on c.id=e.course_id
     join public.assessments a on a.course_id=e.course_id and a.status in ('published','closed')
-    where e.student_id=\${access.student.id}::uuid and e.status='active'\`;
-    const certificates=await access.sql\`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
-      from public.certificates where student_id=\${access.student.id}::uuid order by issued_at desc\`;
+    where e.student_id=${access.student.id}::uuid and e.status='active'`;
+    const certificates=await access.sql`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
+      from public.certificates where student_id=${access.student.id}::uuid order by issued_at desc`;
     return send(res,200,{assessments:rows[0].assessments||[],certificates});
   }catch(error){
     console.error("[YSCMT Student Learning]",error&&error.message?error.message:"Learning data unavailable");
@@ -60,17 +60,17 @@ async function submitQuiz(req,res){
       seen.add(answer.question_id);
     }
     const payload=JSON.stringify(answers);
-    const rows=await access.sql\`with eligible as materialized (
+    const rows=await access.sql`with eligible as materialized (
       select a.id as assessment_id,a.course_id,a.max_attempts,e.id as enrolment_id
       from public.assessments a join public.enrolments e on e.course_id=a.course_id
-      where a.id=\${assessmentId}::uuid and a.assessment_type='quiz' and a.status='published'
-        and e.id in (select e2.id from public.enrolments e2 where e2.student_id=\${access.student.id}::uuid and e2.status='active')
+      where a.id=${assessmentId}::uuid and a.assessment_type='quiz' and a.status='published'
+        and e.id in (select e2.id from public.enrolments e2 where e2.student_id=${access.student.id}::uuid and e2.status='active')
     ), input_answers as (
-      select * from jsonb_to_recordset(\${payload}::jsonb) as answer(question_id uuid,option_id uuid)
+      select * from jsonb_to_recordset(${payload}::jsonb) as answer(question_id uuid,option_id uuid)
     ), valid_answers as (
       select i.question_id,i.option_id,q.points,o.is_correct
       from input_answers i
-      join public.assessment_questions q on q.id=i.question_id and q.assessment_id=\${assessmentId}::uuid
+      join public.assessment_questions q on q.id=i.question_id and q.assessment_id=${assessmentId}::uuid
       join public.assessment_options o on o.id=i.option_id and o.question_id=q.id
     ), started as (
       insert into public.quiz_attempts(assessment_id,enrolment_id,course_id,attempt_number,status,score)
@@ -79,7 +79,7 @@ async function submitQuiz(req,res){
         'submitted',0
       from eligible e
       where (select count(*) from public.assessment_questions q where q.assessment_id=e.assessment_id)=(select count(*) from valid_answers)
-        and jsonb_array_length(\${payload}::jsonb)=(select count(*) from valid_answers)
+        and jsonb_array_length(${payload}::jsonb)=(select count(*) from valid_answers)
         and (select count(*) from public.quiz_attempts qa where qa.assessment_id=e.assessment_id and qa.enrolment_id=e.enrolment_id)<e.max_attempts
       returning id,assessment_id,enrolment_id,course_id,attempt_number
     ), saved_answers as (
@@ -93,18 +93,18 @@ async function submitQuiz(req,res){
       returning qa.id,qa.assessment_id,qa.enrolment_id,qa.course_id,qa.attempt_number,qa.score
     ), result_saved as (
       insert into public.assessment_results(assessment_id,enrolment_id,course_id,score,graded_by,feedback)
-      select sc.assessment_id,sc.enrolment_id,sc.course_id,sc.score,\${access.session.user.id}::uuid,'Automatically graded quiz'
+      select sc.assessment_id,sc.enrolment_id,sc.course_id,sc.score,${access.session.user.id}::uuid,'Automatically graded quiz'
       from scored sc
       on conflict(assessment_id,enrolment_id) do update set score=excluded.score,graded_by=excluded.graded_by,feedback=excluded.feedback,graded_at=now()
       returning id,assessment_id,enrolment_id,score,graded_at
     ), logged as (
       insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-      select \${access.session.user.id}::uuid,'quiz.submitted','assessment_result',rs.id,jsonb_build_object('assessment_id',rs.assessment_id,'enrolment_id',rs.enrolment_id,'score',rs.score)
+      select ${access.session.user.id}::uuid,'quiz.submitted','assessment_result',rs.id,jsonb_build_object('assessment_id',rs.assessment_id,'enrolment_id',rs.enrolment_id,'score',rs.score)
       from result_saved rs returning id
     )
     select sc.attempt_number,sc.score,a.max_score,a.passing_score,rs.graded_at
     from scored sc join public.assessments a on a.id=sc.assessment_id
-    join result_saved rs on rs.assessment_id=sc.assessment_id and rs.enrolment_id=sc.enrolment_id\`;
+    join result_saved rs on rs.assessment_id=sc.assessment_id and rs.enrolment_id=sc.enrolment_id`;
     if(!rows[0])return send(res,409,{error:"Quiz unavailable, answers incomplete, options invalid, or maximum attempts reached. Refresh your assessments."});
     return send(res,200,{result:rows[0],message:"Quiz submitted and automatically graded."});
   }catch(error){
@@ -119,9 +119,9 @@ async function verifyCertificate(req,res){
   if(!/^[A-F0-9]{32}$/.test(code))return send(res,400,{valid:false,error:"Enter a valid certificate verification code."});
   try{
     const sql=getStudentSql();
-    const rows=await sql\`select cert.status,cert.certificate_number,cert.issued_at,s.full_name,s.student_number,c.title as course_title,c.course_code
+    const rows=await sql`select cert.status,cert.certificate_number,cert.issued_at,s.full_name,s.student_number,c.title as course_title,c.course_code
       from public.certificates cert join public.students s on s.id=cert.student_id
-      join public.courses c on c.id=cert.course_id where cert.verification_code=\${code} limit 1\`;
+      join public.courses c on c.id=cert.course_id where cert.verification_code=${code} limit 1`;
     if(!rows[0])return send(res,404,{valid:false,status:"not_found",message:"No YSCMT certificate matches this verification code."});
     if(rows[0].status!=="issued")return send(res,200,{valid:false,status:"revoked",message:"This YSCMT certificate has been revoked."});
     return send(res,200,{valid:true,status:"issued",certificate:rows[0]});
