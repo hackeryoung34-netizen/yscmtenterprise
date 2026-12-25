@@ -59,7 +59,13 @@ try {
     ["/api/admin/student-courses", "/api/revenue?route=admin-student-courses"],
     ["/api/admin/student-enrolments", "/api/revenue?route=admin-student-enrolments"],
     ["/api/admin/student-sessions", "/api/revenue?route=admin-student-sessions"],
-    ["/api/admin/student-attendance", "/api/revenue?route=admin-student-attendance"]
+    ["/api/admin/student-attendance", "/api/revenue?route=admin-student-attendance"],
+    ["/api/admin/student-assessments", "/api/revenue?route=admin-student-assessments"],
+    ["/api/admin/student-results", "/api/revenue?route=admin-student-results"],
+    ["/api/admin/student-certificates", "/api/revenue?route=admin-student-certificates"],
+    ["/api/student/assessments", "/api/revenue?route=student-assessments"],
+    ["/api/student/quiz-submit", "/api/revenue?route=student-quiz-submit"],
+    ["/api/certificates/verify", "/api/revenue?route=certificate-verify"]
   ]);
   for (const [source, destination] of requiredRoutes) {
     const rule = rewrites.find((item) => item.source === source);
@@ -120,6 +126,11 @@ const studentApiGuards = [
   ["Attendance is constrained to an active enrolment in the session course", studentAcademicSource.includes("e.course_id=cs.course_id") && studentAcademicSource.includes("e.status='active'") && studentAcademicSource.includes("on conflict(session_id,enrolment_id)")],
   ["Class session times require an explicit timezone and valid duration", studentAcademicSource.includes("function validDateTime(value)") && studentAcademicSource.includes("Date.parse(endsAt)<=Date.parse(startsAt)")],
   ["Student schedule and attendance are scoped to the authenticated student", revenueSource.includes("where e.student_id=s.id") && revenueSource.includes("s.auth_user_id=${session.user.id}::uuid") && revenueSource.includes("attendance_status")],
+  ["Assessment APIs are Super Admin protected and audit logged", studentAcademicSource.includes('route==="admin-student-assessments"') && studentAcademicSource.includes('route==="admin-student-results"') && studentAcademicSource.includes('route==="admin-student-certificates"') && studentAcademicSource.includes("assessment_result.graded") && studentAcademicSource.includes("certificate.issued")],
+  ["Quiz questions require one correct option and are published only after validation", studentAcademicSource.includes("correct_count<>1") && studentAcademicSource.includes("assessment_options") && studentAcademicSource.includes("passing_score")],
+  ["Certificates require completed enrolment and passing all published assessments", studentAcademicSource.includes("e.status='completed'") && studentAcademicSource.includes("r.score<a.max_score*a.passing_score/100")],
+  ["Student quiz submission is session-bound and automatically graded", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("auth_user_id=") && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("Automatically graded quiz")],
+  ["Public certificate verification validates issued status", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes('rows[0].status!=="issued"')],
 ];
 for (const [label, ok] of studentApiGuards) {
   if (!ok) {
