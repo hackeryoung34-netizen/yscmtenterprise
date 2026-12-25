@@ -135,6 +135,14 @@
     {
       "source": "/api/admin/student-enrolments",
       "destination": "/api/revenue?route=admin-student-enrolments"
+    },
+    {
+      "source": "/api/admin/student-sessions",
+      "destination": "/api/revenue?route=admin-student-sessions"
+    },
+    {
+      "source": "/api/admin/student-attendance",
+      "destination": "/api/revenue?route=admin-student-attendance"
     }
   ]
 }
