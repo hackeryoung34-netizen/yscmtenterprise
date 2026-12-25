@@ -147,12 +147,12 @@ async function sessions(req,res,sql,actorId){
     const courseId=clean(req.query&&req.query.course_id,36);
     if(courseId&&!validUuid(courseId))return send(res,400,{error:"Invalid course ID."});
     const limit=Math.max(1,Math.min(100,Number.parseInt(req.query&&req.query.limit,10)||100));
-    const rows=await sql\`select cs.id::text as id,cs.course_id::text as course_id,cs.title,cs.starts_at,cs.ends_at,cs.created_at,c.course_code,c.title as course_title,
+    const rows=await sql`select cs.id::text as id,cs.course_id::text as course_id,cs.title,cs.starts_at,cs.ends_at,cs.created_at,c.course_code,c.title as course_title,
       (select count(*)::int from public.attendance_records ar where ar.session_id=cs.id) as attendance_count
       from public.class_sessions cs join public.courses c on c.id=cs.course_id
-      where (\${id||null}::uuid is null or cs.id=\${id||null}::uuid)
-        and (\${courseId||null}::uuid is null or cs.course_id=\${courseId||null}::uuid)
-      order by cs.starts_at desc limit \${limit}\`;
+      where (${id||null}::uuid is null or cs.id=${id||null}::uuid)
+        and (${courseId||null}::uuid is null or cs.course_id=${courseId||null}::uuid)
+      order by cs.starts_at desc limit ${limit}`;
     return send(res,200,{sessions:rows});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
@@ -162,31 +162,31 @@ async function sessions(req,res,sql,actorId){
   if(!validUuid(courseId))return send(res,400,{error:"Select a valid course."});
   if(title.length<2)return send(res,400,{error:"Session title must contain at least 2 characters."});
   if(!validDateTime(startsAt)||!validDateTime(endsAt)||Date.parse(endsAt)<=Date.parse(startsAt))return send(res,400,{error:"Enter valid start and end times. The end must be after the start, with a timezone."});
-  const rows=await sql\`with eligible as (
-      select id from public.courses where id=\${courseId}::uuid and status='active'
+  const rows=await sql`with eligible as (
+      select id from public.courses where id=${courseId}::uuid and status='active'
     ), created as (
       insert into public.class_sessions(course_id,title,starts_at,ends_at)
-      select id,\${title},\${startsAt}::timestamptz,\${endsAt}::timestamptz from eligible
+      select id,${title},${startsAt}::timestamptz,${endsAt}::timestamptz from eligible
       returning id,course_id,title,starts_at,ends_at,created_at
     ), logged as (
       insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-      select \${actorId}::uuid,'class_session.created','class_session',id,jsonb_build_object('course_id',course_id,'title',title,'starts_at',starts_at,'ends_at',ends_at) from created
+      select ${actorId}::uuid,'class_session.created','class_session',id,jsonb_build_object('course_id',course_id,'title',title,'starts_at',starts_at,'ends_at',ends_at) from created
       returning id
-    ) select * from created\`;
+    ) select * from created`;
   return rows[0]?send(res,201,{session:rows[0]}):send(res,409,{error:"The selected course is inactive or unavailable."});
 }
 async function attendance(req,res,sql,actorId){
   if(req.method==="GET"){
     const sessionId=clean(req.query&&req.query.session_id,36);
     if(!validUuid(sessionId))return send(res,400,{error:"Select a valid class session."});
-    const rows=await sql\`select e.id::text as enrolment_id,s.id::text as student_id,s.student_number,s.full_name,
+    const rows=await sql`select e.id::text as enrolment_id,s.id::text as student_id,s.student_number,s.full_name,
       ar.id::text as attendance_id,ar.status,ar.notes,ar.created_at as recorded_at
       from public.class_sessions cs
       join public.enrolments e on e.course_id=cs.course_id and e.status='active'
       join public.students s on s.id=e.student_id and s.status='active'
       left join public.attendance_records ar on ar.session_id=cs.id and ar.enrolment_id=e.id
-      where cs.id=\${sessionId}::uuid
-      order by s.full_name,s.student_number\`;
+      where cs.id=${sessionId}::uuid
+      order by s.full_name,s.student_number`;
     return send(res,200,{attendance:rows});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
@@ -195,24 +195,24 @@ async function attendance(req,res,sql,actorId){
   const sessionId=body.session_id,enrolmentId=body.enrolment_id,status=clean(body.status,20),notes=clean(body.notes,1000);
   if(!validUuid(sessionId)||!validUuid(enrolmentId))return send(res,400,{error:"Select a valid session and enrolment."});
   if(!["present","absent","late","excused"].includes(status))return send(res,400,{error:"Choose present, absent, late or excused."});
-  const rows=await sql\`with eligible as (
+  const rows=await sql`with eligible as (
       select cs.id as session_id,e.id as enrolment_id,cs.course_id
       from public.class_sessions cs
       join public.enrolments e on e.course_id=cs.course_id
       join public.students s on s.id=e.student_id
-      where cs.id=\${sessionId}::uuid and e.id=\${enrolmentId}::uuid
+      where cs.id=${sessionId}::uuid and e.id=${enrolmentId}::uuid
         and e.status='active' and s.status='active'
     ), saved as (
       insert into public.attendance_records(session_id,enrolment_id,course_id,status,recorded_by,notes)
-      select session_id,enrolment_id,course_id,\${status},\${actorId}::uuid,\${notes} from eligible
+      select session_id,enrolment_id,course_id,${status},${actorId}::uuid,${notes} from eligible
       on conflict(session_id,enrolment_id) do update set
         status=excluded.status,recorded_by=excluded.recorded_by,notes=excluded.notes
       returning id,session_id,enrolment_id,status,notes,created_at
     ), logged as (
       insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
-      select \${actorId}::uuid,'attendance.recorded','attendance',id,jsonb_build_object('session_id',session_id,'enrolment_id',enrolment_id,'status',status) from saved
+      select ${actorId}::uuid,'attendance.recorded','attendance',id,jsonb_build_object('session_id',session_id,'enrolment_id',enrolment_id,'status',status) from saved
       returning id
-    ) select * from saved\`;
+    ) select * from saved`;
   return rows[0]?send(res,200,{record:rows[0]}):send(res,409,{error:"Attendance can only be recorded for an active student enrolled in the session's course."});
 }
 
