@@ -1,6 +1,6 @@
-# YSCMT Student Management — Database Design Draft
+# YSCMT Student Management — Database Design and Applied Schema
 
-Status: design-only proposal. This file is not an applied migration.
+Status: the dedicated Neon development database is provisioned. Migrations 001–004 are applied to its `development` branch. This document combines the original design rationale with the verified current schema; it is not a production deployment.
 
 ## Database boundary
 Use a dedicated PostgreSQL database for student records. Do not place student records in the Template Store database or the Revenue database. The existing Central Admin authorization remains the authority for identifying administrators and checking permissions; the student database stores education-domain data only.
@@ -41,7 +41,8 @@ Use a dedicated PostgreSQL database for student records. Do not place student re
 - `status text not null` — `pending | active | completed | withdrawn`
 - `enrolled_at timestamptz not null default now()`
 - `completed_at timestamptz null`
-- Unique constraint on `(student_id, course_id)` unless repeat enrolment is explicitly required.
+- `attempt_number integer not null default 1`, allocated by a database trigger for each new enrolment.
+- Unique constraint on `(student_id, course_id, attempt_number)`; students may repeat a course and each attempt remains a distinct enrolment.
 
 ### `class_sessions`
 - `id uuid primary key`
@@ -55,7 +56,8 @@ Use a dedicated PostgreSQL database for student records. Do not place student re
 ### `attendance_records`
 - `id uuid primary key`
 - `session_id uuid not null references class_sessions(id)`
-- `student_id uuid not null references students(id)`
+- `enrolment_id uuid not null` — attendance is linked to the exact course attempt.
+- `course_id uuid not null`; composite foreign keys enforce that the session and enrolment belong to the same course.
 - `status text not null` — `present | absent | late | excused`
 - `recorded_by uuid not null` — verified administrator UUID
 - `notes text not null default ''`
@@ -74,7 +76,8 @@ Use a dedicated PostgreSQL database for student records. Do not place student re
 ### `assessment_results`
 - `id uuid primary key`
 - `assessment_id uuid not null references assessments(id)`
-- `student_id uuid not null references students(id)`
+- `enrolment_id uuid not null`; composite foreign keys enforce that the assessment and enrolment belong to the same course.
+- `course_id uuid not null`.
 - `score numeric(8,2) not null check (score >= 0)`
 - `graded_by uuid not null`
 - `feedback text not null default ''`
@@ -120,14 +123,14 @@ Do not duplicate card or bank details. Initially, expose a read-only view/API ov
 
 ## Open decisions before migration
 1. Whether students need login accounts in this phase or only administrator-managed profiles.
-2. Whether repeated course enrolments/certificates are permitted.
+2. ~~Whether repeated course enrolments/certificates are permitted.~~ Course retakes are permitted; each attempt has a separate enrolment and may have its own certificate.
 3. Official student-number and certificate-number formats.
 4. Whether courses are scheduled cohorts or self-paced.
 5. Approved student data retention and deletion policy.
 6. Payment source of truth and matching key for student tuition payments.
 
 ## Approval gate
-Do not provision the database, create credentials, apply this schema, add production environment variables, or deploy until the user has reviewed and explicitly approved the database plan and operational cost/hosting choice.
+Historical approval gate: the user approved the dedicated Neon development database and schema. Production environment variables, production data, merge and deployment remain separate approval gates.
 
 
 ## Additional relational integrity and implementation notes
@@ -177,7 +180,7 @@ These notes refine the draft only. They do not create or alter a database, migra
 
 ### Applied schema choices and remaining service rules
 
-- The current schema enforces one enrolment per student/course pair. Re-enrolment/retakes therefore require an explicit future schema decision before use.
+- Migration 004 removes the one-enrolment-per-student/course restriction and adds sequential `attempt_number` allocation with a transaction-scoped advisory lock. Each attempt has its own enrolment UUID.
 - Attendance and assessment results use composite foreign keys so records cannot associate an enrolment with a different course.
 - Certificate records are structurally linked to the matching student/course enrolment. The service must still verify completion and eligibility before any issuance; issuance is not implemented.
 - Assessment score upper-bound validation (score must not exceed the assessment maximum) remains a transactional service-layer responsibility.
@@ -187,6 +190,20 @@ These notes refine the draft only. They do not create or alter a database, migra
 ### Not yet completed
 
 - No application connection string has been added to Vercel or any other host.
-- No student API endpoints or UI data actions have been implemented.
+- Student profile API endpoints and the first Student Admin Dashboard data actions are implemented on the feature branch only. Course/enrolment endpoints remain to be built.
 - No production branch, production deployment, student login, bulk import, or payment writes exist.
 - Database access remains through the Neon project only; the application role password is not published in this repository or browser code.
+
+
+## Retake migration verification — 25 December 2026
+
+Migration `004_course_retake_support.sql` was applied transactionally to the Neon development branch. Verified state:
+
+- `enrolments.attempt_number` is an integer, NOT NULL, default 1, with a positive-value check.
+- The old unique constraint on `(student_id, course_id)` is absent.
+- `(student_id, course_id, attempt_number)` is unique.
+- A BEFORE INSERT trigger assigns the next attempt number while holding a transaction-scoped advisory lock for that student/course pair.
+- `yscmt_student_app` retains SELECT and INSERT and has no DELETE privilege on enrolments.
+- The enrolment table remains empty; no student or course records were added.
+
+This migration affects development only. The production database, Vercel environment, `main` branch and live site were not changed.
