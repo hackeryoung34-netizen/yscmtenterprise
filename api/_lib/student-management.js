@@ -15,12 +15,12 @@ function clean(value, max) {
 
 function validEmail(value) {
   return value === null || value === "" ||
-    (typeof value === "string" && value.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value));
+    (typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
 }
 
 function validPhone(value) {
   return value === null || value === "" ||
-    (typeof value === "string" && value.length <= 32 && /^[+0-9()\\s.-]{5,32}$/.test(value));
+    (typeof value === "string" && value.length <= 32 && /^[+0-9()\s.-]{5,32}$/.test(value));
 }
 
 function validUuid(value) {
