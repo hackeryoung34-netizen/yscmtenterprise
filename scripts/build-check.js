@@ -136,6 +136,7 @@ const studentAuthRoutePath = path.join(root, "api", "auth", "[...all].js");
 const studentAuthRouteSource = fs.existsSync(studentAuthRoutePath) ? fs.readFileSync(studentAuthRoutePath, "utf8") : "";
 const studentAuthGuards = [
   ["Student registration is limited to an active pre-created student record", studentAuthSource.includes("status='active'") && studentAuthSource.includes("auth_user_id is null")],
+  ["Student accounts link only after successful email verification", studentAuthSource.includes("afterEmailVerification: async (user)") && studentAuthSource.includes("user.emailVerified !== true") && !/create:\s*\{[\s\S]*?after:\s*async\s*\(user\)/.test(studentAuthSource)],
   ["Student registration requires email verification", studentAuthSource.includes("requireEmailVerification: true") && studentAuthSource.includes("sendOnSignUp: true")],
   ["Student passwords require at least 12 characters", studentAuthSource.includes("minPasswordLength: 12")],
   ["Student password complexity is enforced on the server", studentAuthSource.includes("createAuthMiddleware") && studentAuthSource.includes("!/[A-Z]/.test(password)")],
