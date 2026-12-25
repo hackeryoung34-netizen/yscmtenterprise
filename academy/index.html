@@ -35,24 +35,51 @@
 <article class="special"><h3>04 · Data Science & Artificial Intelligence</h3><p>Turn data into insight and build intelligent applications.</p><div class="tags"><span>Maths for Computing</span><span>Statistics</span><span>Python Data Analysis</span><span>Visualisation</span><span>Machine Learning</span><span>Deep Learning</span><span>Generative AI</span><span>NLP</span></div></article>
 <article class="special"><h3>05 · Graphics, Multimedia & Digital Technology</h3><p>Create digital experiences, visual content and online business solutions.</p><div class="tags"><span>Graphic Design</span><span>Photoshop</span><span>Illustrator</span><span>UI/UX</span><span>Video Editing</span><span>Motion Graphics</span><span>Digital Marketing</span><span>E-Commerce</span></div></article>
 </div></div></section>
-<section class="section altbg"><div class="container"><div class="section-head"><div class="kicker">Core curriculum examples</div><h2>Selected course catalogue</h2><p>Illustrative course titles and internal course codes for the Academy's planned curriculum.</p></div>
-<div class="courses">
-<div class="course"><span>Introduction to Computer</span><strong>YSC-BAS101</strong></div><div class="course"><span>Computer Fundamentals</span><strong>YSC-BAS102</strong></div>
-<div class="course"><span>Microsoft Word</span><strong>YSC-BAS109</strong></div><div class="course"><span>Microsoft Excel</span><strong>YSC-BAS110</strong></div>
-<div class="course"><span>Computer Networking Fundamentals</span><strong>YSC-INT204</strong></div><div class="course"><span>Computer Maintenance</span><strong>YSC-INT205</strong></div>
-<div class="course"><span>Computer Science Fundamentals</span><strong>YSC-PRO301</strong></div><div class="course"><span>Programming with Python</span><strong>YSC-PRO303</strong></div>
-<div class="course"><span>Data Structures and Algorithms</span><strong>YSC-PRO306</strong></div><div class="course"><span>Database Management Systems</span><strong>YSC-PRO308</strong></div>
-<div class="course"><span>HTML5 and CSS3</span><strong>YSC-SWE401</strong></div><div class="course"><span>JavaScript Programming</span><strong>YSC-SWE402</strong></div>
-<div class="course"><span>Cybersecurity Fundamentals</span><strong>YSC-CYB411</strong></div><div class="course"><span>Penetration Testing</span><strong>YSC-CYB414</strong></div>
-<div class="course"><span>Advanced Computer Networking</span><strong>YSC-NET421</strong></div><div class="course"><span>Linux Server Administration</span><strong>YSC-NET425</strong></div>
-<div class="course"><span>Data Analysis with Python</span><strong>YSC-AI433</strong></div><div class="course"><span>Machine Learning</span><strong>YSC-AI435</strong></div>
-<div class="course"><span>UI/UX Design</span><strong>YSC-DIG444</strong></div><div class="course"><span>DevOps Engineering</span><strong>YSC-EXP504</strong></div>
-</div>
+<section class="section altbg"><div class="container"><div class="section-head"><div class="kicker">Core curriculum examples</div><h2>Currently available courses</h2><p>This list is loaded directly from YSCMT Student Management. Only courses approved as Active are displayed.</p></div>
+<div class="courses" id="liveCourses" aria-live="polite"><p>Loading active courses from the YSCMT course catalogue…</p></div>
+<div id="courseCatalogueStatus" class="note" role="status">Only courses marked Active by YSCMT are listed here. Enrolment access will be added when the secure Student Portal is ready.</div>
 <div class="note"><strong>Important:</strong> Course codes are YSCMT's proposed internal identifiers. They are not external accreditation codes. Certificates, diplomas and professional qualifications must only be described as accredited or officially recognised where the appropriate approval has actually been obtained.</div>
 </div></section>
 <section class="section"><div class="container"><div class="section-head"><div class="kicker">How learning is assessed</div><h2>Practical learning, measurable progress</h2></div><div class="assessment"><article><h3>Lessons and study materials</h3><p>Structured notes, demonstrations, reading and guided learning activities.</p></article><article><h3>Practice and quizzes</h3><p>Short exercises and knowledge checks to reinforce each topic.</p></article><article><h3>Practical examinations</h3><p>Hands-on tasks that test the ability to apply skills correctly.</p></article><article><h3>Portfolio projects</h3><p>Build useful work that can be documented and reviewed.</p></article><article><h3>Final presentation</h3><p>Explain project decisions, demonstrate results and answer questions.</p></article><article><h3>Progress review</h3><p>Track completed modules and identify areas that need more practice.</p></article></div></div></section>
 <section class="footer-cta"><div class="container"><div><h2>Start your technology learning journey</h2><p>Contact YSCMT Enterprise to ask about planned courses and enrolment availability.</p></div><a class="btn" href="mailto:yscmtenterprise@gmail.com?subject=YSCMT%20Computer%20Education%20Academy">Contact the Academy</a></div></section>
 </main>
 <footer>© 2026 YSCMT Enterprise. All rights reserved. · Learn. Build. Innovate.</footer>
+<script>
+async function loadLiveAcademyCourses(){
+  const list=document.getElementById("liveCourses");
+  const status=document.getElementById("courseCatalogueStatus");
+  if(!list)return;
+  try{
+    const response=await fetch("/api/academy/courses",{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"omit"});
+    const data=await response.json();
+    if(!response.ok||!Array.isArray(data.courses))throw new Error("Course catalogue unavailable");
+    list.replaceChildren();
+    if(!data.courses.length){
+      const empty=document.createElement("p");
+      empty.textContent="There are currently no courses open for enrolment. Please contact YSCMT Enterprise for updates.";
+      list.appendChild(empty);
+      return;
+    }
+    for(const course of data.courses){
+      const card=document.createElement("div");
+      card.className="course";
+      const name=document.createElement("span");
+      name.textContent=course.title||"YSCMT course";
+      const code=document.createElement("strong");
+      code.textContent=course.course_code||"";
+      card.append(name,code);
+      list.appendChild(card);
+    }
+    if(status)status.textContent="Live catalogue connected · "+data.courses.length+" active course"+(data.courses.length===1?"":"s")+". Student enrolment will be enabled through the secure portal when it is ready.";
+  }catch{
+    list.replaceChildren();
+    const error=document.createElement("p");
+    error.textContent="The live course catalogue is temporarily unavailable. Please contact yscmtenterprise@gmail.com for current course information.";
+    list.appendChild(error);
+    if(status)status.textContent="Live catalogue connection unavailable. Please try again later.";
+  }
+}
+loadLiveAcademyCourses();
+</script>
 </body>
 </html>
