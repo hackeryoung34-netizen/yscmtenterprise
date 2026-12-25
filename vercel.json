@@ -121,6 +121,10 @@
       "destination": "/api/revenue?route=academy-courses"
     },
     {
+      "source": "/api/student/me",
+      "destination": "/api/revenue?route=student-me"
+    },
+    {
       "source": "/api/admin/students",
       "destination": "/api/revenue?route=admin-students"
     },
