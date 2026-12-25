@@ -99,3 +99,18 @@ The user approved provisioning the dedicated Neon student database and its initi
 5. Review and approve merge/deployment separately.
 
 No production environment variable, live deployment, student data, course records, payment records or student login has been created.
+
+## Progress update — 25 December 2026
+
+The first Student Admin Dashboard implementation slice has been added to `feature/student-management-admin`:
+
+- Added a server-only Neon client that requires `STUDENT_DATABASE_URL` and has no Revenue database fallback.
+- Added Super-Admin-only student profile endpoints for paginated search, registration, reading a profile, and updating profile/status fields.
+- Student numbers are generated server-side; profile create/update operations append an audit event in the same SQL statement.
+- Added a single rewrite through the existing `api/revenue.js` function; the top-level Vercel API function count is unchanged.
+- Connected the Admin Portal Student Admin Dashboard to the profile API with registration, search, refresh and activate/deactivate controls.
+- Added build-check assertions for route wiring, server-side Super Admin enforcement, separate DB client, no-store responses and audit writes.
+
+**Not yet complete:** course and enrolment management, attendance, assessments, certificate workflows, verified-payment read-only integration, and full automated API tests. The Vercel preview build is pending at the time of this update. No production environment variable has been configured and no merge to `main` or production deployment has been performed.
+
+Before implementing enrolment workflows, confirm whether a student may enrol in the same course more than once (retake policy). Confirm the final student-number format before real onboarding. The current API generates an internal `YSCMT-YYYY-XXXXXXXX` identifier server-side; this can be revised before production use.
