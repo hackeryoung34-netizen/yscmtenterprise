@@ -182,7 +182,7 @@ const KEY="yscmt_store_session";
 const $=id=>document.getElementById(id);
 function current(){try{return JSON.parse(sessionStorage.getItem(KEY)||"null")}catch{return null}}
 function showLogin(message){$("loginGate").hidden=false;$("app").hidden=true;if(message)$("loginError").textContent=message}
-function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students"){loadStudents();loadCourses();loadEnrolments();loadEnrolmentOptions();loadSessions();loadSessionOptions();}if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
+function openView(name){document.querySelectorAll(".module").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));const section=$("view-"+name);if(name==="students"){loadStudents();loadCourses();loadEnrolments();loadEnrolmentOptions();loadSessions();loadSessionOptions();loadLearningOptions();loadAssessments();loadResults();loadCertificates();}if(section){const frame=section.querySelector("iframe[data-src]");if(frame&&!frame.hasAttribute("src"))frame.src=frame.dataset.src;}}
 async function studentRequest(method, body, id, query){
   const session=current();
   if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
@@ -201,7 +201,7 @@ async function studentRequest(method, body, id, query){
 }
 async function academicRequest(resource,method,body,id,query){
   const session=current();if(!session||!session.access_token)throw new Error("Please sign in again to continue.");
-  const params=new URLSearchParams();if(id)params.set("id",id);if(query&&query.q)params.set("q",query.q);if(query&&query.status)params.set("status",query.status);if(query&&query.session_id)params.set("session_id",query.session_id);if(query&&query.course_id)params.set("course_id",query.course_id);params.set("limit","100");
+  const params=new URLSearchParams();if(id)params.set("id",id);if(query&&query.q)params.set("q",query.q);if(query&&query.status)params.set("status",query.status);if(query&&query.session_id)params.set("session_id",query.session_id);if(query&&query.course_id)params.set("course_id",query.course_id);if(query&&query.assessment_id)params.set("assessment_id",query.assessment_id);if(query&&query.enrolment_id)params.set("enrolment_id",query.enrolment_id);params.set("limit","100");
   const response=await fetch("/api/admin/student-"+resource+(params.toString()?"?"+params.toString():""),{method,headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
   const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));if(!response.ok)throw new Error(data.error||"Academic request failed.");return data;
 }
@@ -281,6 +281,70 @@ async function saveAttendance(button){
     $("attendanceMessage").textContent="Attendance saved for this student.";await loadAttendance(sessionId);await loadSessions();
   }catch(e){$("attendanceMessage").textContent=e.message;}finally{button.disabled=false;}
 }
+async function loadLearningOptions(){
+  try{
+    const [courses,assessments,enrolments]=await Promise.all([academicRequest("courses","GET"),academicRequest("assessments","GET"),academicRequest("enrolments","GET")]);
+    const activeCourses=(courses.courses||[]).filter(c=>c.status==="active");
+    $("assessmentCourse").innerHTML='<option value="">Choose active course</option>'+activeCourses.map(c=>'<option value="'+htmlSafe(c.id)+'">'+htmlSafe(c.course_code)+' · '+htmlSafe(c.title)+'</option>').join("");
+    const available=(assessments.assessments||[]).filter(a=>a.status!=="closed");
+    $("gradeAssessment").innerHTML='<option value="">Choose published assignment/exam</option>'+available.filter(a=>a.assessment_type!=="quiz"&&a.status==="published").map(a=>'<option value="'+htmlSafe(a.id)+'">'+htmlSafe(a.course_code)+' · '+htmlSafe(a.title)+' ('+htmlSafe(a.max_score)+' pts)</option>').join("");
+    const enrolmentRows=enrolments.enrolments||[];
+    $("gradeEnrolment").innerHTML='<option value="">Choose active/completed enrolment</option>'+enrolmentRows.filter(e=>["active","completed"].includes(e.status)).map(e=>'<option value="'+htmlSafe(e.id)+'">'+htmlSafe(e.full_name)+' · '+htmlSafe(e.course_code)+' · #'+htmlSafe(e.attempt_number)+'</option>').join("");
+    $("certificateEnrolment").innerHTML='<option value="">Choose completed enrolment</option>'+enrolmentRows.filter(e=>e.status==="completed").map(e=>'<option value="'+htmlSafe(e.id)+'">'+htmlSafe(e.full_name)+' · '+htmlSafe(e.course_code)+' · #'+htmlSafe(e.attempt_number)+'</option>').join("");
+  }catch(e){$("assessmentFormMessage").textContent=e.message;}
+}
+async function loadAssessments(){
+  const target=$("assessmentList");if(!target)return;target.textContent="Loading assessments…";
+  try{
+    const data=await academicRequest("assessments","GET"),rows=data.assessments||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Assessment</th><th style="text-align:left;padding:9px">Type / Score</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(a=>'<tr style="border-top:1px solid var(--line)"><td style="padding:9px"><strong>'+htmlSafe(a.title)+'</strong><div style="font-size:10px;color:var(--muted)">'+htmlSafe(a.course_code)+' · '+htmlSafe(a.course_title)+'</div></td><td style="padding:9px">'+htmlSafe(a.assessment_type)+' · '+htmlSafe(a.max_score)+' pts<div style="font-size:10px;color:var(--muted)">Pass '+htmlSafe(a.passing_score)+'% · '+htmlSafe(a.question_count)+' questions</div></td><td style="padding:9px">'+htmlSafe(a.status)+'</td><td style="padding:9px">'+(a.status==="draft"?'<button class="open" data-assessment-id="'+htmlSafe(a.id)+'" data-assessment-status="published">Publish</button>':a.status==="published"?'<button class="open" data-assessment-id="'+htmlSafe(a.id)+'" data-assessment-status="closed">Close</button>':"—")+'</td></tr>').join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No assessments have been created yet.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function createAssessment(event){
+  event.preventDefault();const button=$("assessmentCreateButton"),message=$("assessmentFormMessage");button.disabled=true;message.textContent="Saving draft…";
+  try{
+    const type=$("assessmentType").value,body={course_id:$("assessmentCourse").value,title:$("assessmentTitle").value.trim(),assessment_type:type,passing_score:Number($("assessmentPass").value),max_attempts:Number($("assessmentAttempts").value),time_limit_minutes:$("assessmentTime").value?Number($("assessmentTime").value):null};
+    if(type==="quiz")body.questions=JSON.parse($("assessmentQuestions").value);
+    else body.max_score=Number($("assessmentMaxScore").value);
+    const result=await academicRequest("assessments","POST",body);
+    $("assessmentCreateForm").reset();$("assessmentPass").value="50";$("assessmentAttempts").value="1";$("assessmentMaxScore").value="100";
+    message.textContent="Draft saved: "+result.assessment.title;await loadAssessments();await loadLearningOptions();
+  }catch(e){message.textContent=e instanceof SyntaxError?"Quiz questions must be valid JSON.":e.message;}finally{button.disabled=false;}
+}
+async function updateAssessment(button){
+  button.disabled=true;try{await academicRequest("assessments","PATCH",{status:button.dataset.assessmentStatus},button.dataset.assessmentId);$("assessmentFormMessage").textContent="Assessment status updated.";await loadAssessments();await loadLearningOptions();}catch(e){$("assessmentFormMessage").textContent=e.message;}finally{button.disabled=false;}
+}
+async function loadResults(){
+  const target=$("resultList");if(!target)return;target.textContent="Loading assessment results…";
+  try{
+    const data=await academicRequest("results","GET"),rows=data.results||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Student</th><th style="text-align:left;padding:9px">Assessment</th><th style="text-align:left;padding:9px">Score</th><th style="text-align:left;padding:9px">Graded</th></tr></thead><tbody>'+rows.map(r=>'<tr style="border-top:1px solid var(--line)"><td style="padding:9px">'+htmlSafe(r.full_name)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(r.student_number)+'</div></td><td style="padding:9px">'+htmlSafe(r.assessment_title)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(r.course_title)+'</div></td><td style="padding:9px">'+htmlSafe(r.score)+' / '+htmlSafe(r.max_score)+'</td><td style="padding:9px">'+htmlSafe(new Date(r.graded_at).toLocaleString())+'</td></tr>').join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No assessment results have been recorded yet.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function gradeAssessment(event){
+  event.preventDefault();const button=$("gradeSaveButton"),message=$("gradeMessage");button.disabled=true;message.textContent="Saving grade…";
+  try{
+    const result=await academicRequest("results","POST",{assessment_id:$("gradeAssessment").value,enrolment_id:$("gradeEnrolment").value,score:Number($("gradeScore").value),feedback:$("gradeFeedback").value.trim()});
+    message.textContent="Grade saved: "+result.result.score; $("gradeScore").value="";$("gradeFeedback").value="";await loadResults();
+  }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+}
+async function loadCertificates(){
+  const target=$("certificateList");if(!target)return;target.textContent="Loading certificates…";
+  try{
+    const data=await academicRequest("certificates","GET"),rows=data.certificates||[];
+    target.innerHTML=rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:9px">Certificate</th><th style="text-align:left;padding:9px">Student / Course</th><th style="text-align:left;padding:9px">Status</th><th style="text-align:left;padding:9px">Action</th></tr></thead><tbody>'+rows.map(c=>'<tr style="border-top:1px solid var(--line)"><td style="padding:9px"><strong>'+htmlSafe(c.certificate_number)+'</strong><div style="font-size:10px;color:var(--muted)">Code: '+htmlSafe(c.verification_code)+'</div></td><td style="padding:9px">'+htmlSafe(c.full_name)+'<div style="font-size:10px;color:var(--muted)">'+htmlSafe(c.course_title)+'</div></td><td style="padding:9px">'+htmlSafe(c.status)+'</td><td style="padding:9px">'+(c.status==="issued"?'<button class="open" data-certificate-id="'+htmlSafe(c.id)+'" data-certificate-status="revoked">Revoke</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p style="font-size:12px;color:var(--muted)">No certificates have been issued.</p>';
+  }catch(e){target.textContent=e.message;}
+}
+async function issueCertificate(event){
+  event.preventDefault();const button=$("certificateIssueButton"),message=$("certificateMessage");button.disabled=true;message.textContent="Checking completion and passing grades…";
+  try{const data=await academicRequest("certificates","POST",{enrolment_id:$("certificateEnrolment").value});message.textContent="Certificate issued: "+data.certificate.certificate_number;await loadCertificates();}
+  catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+}
+async function revokeCertificate(button){
+  if(!window.confirm("Revoke this certificate? Public verification will show it as revoked."))return;
+  button.disabled=true;try{await academicRequest("certificates","PATCH",{status:"revoked"},button.dataset.certificateId);$("certificateMessage").textContent="Certificate revoked.";await loadCertificates();}catch(e){$("certificateMessage").textContent=e.message;}finally{button.disabled=false;}
+}
+
 async function loadStudents(){
   const list=$("studentList"),notice=$("studentNotice"),connection=$("studentConnection");
   if(!list)return;
@@ -353,6 +417,12 @@ $("sessionCreateForm")?.addEventListener("submit",createSession);
 $("attendanceSession")?.addEventListener("change",event=>{if(event.target.value)loadAttendance(event.target.value);else $("attendanceList").textContent="Choose a session to load its active student enrolments.";});
 $("sessionList")?.addEventListener("click",event=>{const button=event.target.closest("[data-session-attendance]");if(button)loadAttendance(button.dataset.sessionAttendance);});
 $("attendanceList")?.addEventListener("click",event=>{const button=event.target.closest("[data-attendance-save]");if(button)saveAttendance(button);});
+$("assessmentCreateForm")?.addEventListener("submit",createAssessment);
+$("assessmentType")?.addEventListener("change",event=>{$("quizQuestionEditor").hidden=event.target.value!=="quiz";$("assessmentMaxScore").disabled=event.target.value==="quiz";});
+$("assessmentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-assessment-id]");if(button)updateAssessment(button);});
+$("resultGradeForm")?.addEventListener("submit",gradeAssessment);
+$("certificateIssueForm")?.addEventListener("submit",issueCertificate);
+$("certificateList")?.addEventListener("click",event=>{const button=event.target.closest("[data-certificate-id]");if(button)revokeCertificate(button);});
 $("courseList")?.addEventListener("click",event=>{const button=event.target.closest("[data-course-id]");if(button)updateCourse(button);});
 $("enrolmentList")?.addEventListener("click",event=>{const button=event.target.closest("[data-enrolment-id]");if(button)updateEnrolment(button);});
 $("refreshStudents")?.addEventListener("click",loadStudents);
