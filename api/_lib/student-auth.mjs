@@ -93,6 +93,35 @@ export const auth = betterAuth({
         url,
         intro: "Confirm your email address to activate your YSCMT Student Portal sign-in."
       });
+    },
+    afterEmailVerification: async (user) => {
+      const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
+      if (!email || !user.id || user.emailVerified !== true) return;
+      const match = await pool.query(
+        `select id::text as id
+           from public.students
+          where lower(email)=lower($1)
+            and status='active'
+            and (auth_user_id is null or auth_user_id=$2::uuid)
+          limit 2`,
+        [email, user.id]
+      );
+      if (match.rows.length !== 1) {
+        console.error("[YSCMT Student Auth] Verified account has no unique active student record to link.");
+        return;
+      }
+      const linked = await pool.query(
+        `update public.students
+            set auth_user_id=$1::uuid,updated_at=now()
+          where id=$2::uuid
+            and status='active'
+            and (auth_user_id is null or auth_user_id=$1::uuid)
+          returning id`,
+        [user.id, match.rows[0].id]
+      );
+      if (linked.rowCount !== 1) {
+        console.error("[YSCMT Student Auth] Verified student account link requires reconciliation.");
+      }
     }
   },
   user: {
@@ -121,22 +150,6 @@ export const auth = betterAuth({
           }
           return { data: { ...user, name: match.rows[0].full_name } };
         },
-        after: async (user) => {
-          const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
-          if (!email || !user.id) return;
-          const linked = await pool.query(
-            `update public.students
-                set auth_user_id=$1::uuid,updated_at=now()
-              where lower(email)=lower($2)
-                and status='active'
-                and auth_user_id is null
-              returning id`,
-            [user.id, email]
-          );
-          if (linked.rowCount !== 1) {
-            console.error("[YSCMT Student Auth] Student account link requires reconciliation.");
-          }
-        }
       }
     }
   },
