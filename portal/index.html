@@ -264,7 +264,7 @@
       const card=document.createElement("div");card.className="course";
       const number=document.createElement("strong");number.textContent=certificate.certificate_number;
       const status=document.createElement("small");status.textContent="Status: "+certificate.status+" · Issued: "+new Date(certificate.issued_at).toLocaleDateString();
-      const verify=document.createElement("a");verify.href="/certificate-verify/?code="+encodeURIComponent(certificate.verification_code);verify.textContent="Verify certificate";verify.target="_blank";verify.rel="noopener";
+      const verify=document.createElement("a");verify.href="/certificate-verify/?code="+encodeURIComponent(certificate.verification_code);verify.textContent="View, print / save certificate";verify.target="_blank";verify.rel="noopener";
       card.append(number,status,verify);target.append(card);
     });
   }
