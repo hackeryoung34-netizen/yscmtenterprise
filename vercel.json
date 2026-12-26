@@ -165,6 +165,14 @@
       "destination": "/api/revenue?route=student-quiz-submit"
     },
     {
+      "source": "/api/student/assignment-submit",
+      "destination": "/api/revenue?route=student-assignment-submit"
+    },
+    {
+      "source": "/api/admin/student-submissions",
+      "destination": "/api/revenue?route=admin-student-submissions"
+    },
+    {
       "source": "/api/certificates/verify",
       "destination": "/api/revenue?route=certificate-verify"
     }

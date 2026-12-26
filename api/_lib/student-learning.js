@@ -41,7 +41,14 @@ async function studentAssessments(req,res){
     where e.student_id=${access.student.id}::uuid and e.status in ('active','completed')`;
     const certificates=await access.sql`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
       from public.certificates where student_id=${access.student.id}::uuid order by issued_at desc`;
-    return send(res,200,{assessments:rows[0].assessments||[],certificates});
+    const submissions=await access.sql`select assessment_id::text as assessment_id,enrolment_id::text as enrolment_id,
+      submission_text,resource_url,status,submitted_at,reviewed_at
+      from public.assignment_submissions
+      where enrolment_id in (select id from public.enrolments where student_id=${access.student.id}::uuid)`;
+    const submissionMap=new Map(submissions.map(item=>[item.assessment_id+":"+item.enrolment_id,item]));
+    const assessmentItems=rows[0].assessments||[];
+    for(const item of assessmentItems)item.submission=submissionMap.get(item.assessment_id+":"+item.enrolment_id)||null;
+    return send(res,200,{assessments:assessmentItems,certificates});
   }catch(error){
     console.error("[YSCMT Student Learning]",error&&error.message?error.message:"Learning data unavailable");
     return send(res,503,{error:"Your assessments and results are temporarily unavailable."});
@@ -113,6 +120,47 @@ async function submitQuiz(req,res){
     return send(res,503,{error:"Your quiz could not be submitted. Please try again."});
   }
 }
+async function submitAssignment(req,res){
+  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  try{
+    const access=await verifiedStudent(req);
+    if(access.error)return send(res,access.status,{error:access.error});
+    const body=bodyObject(req),assessmentId=body&&body.assessment_id;
+    const submissionText=body&&typeof body.submission_text==="string"?body.submission_text.trim():"";
+    const rawUrl=body&&typeof body.resource_url==="string"?body.resource_url.trim():"";
+    if(!body||Object.keys(body).some(k=>!["assessment_id","submission_text","resource_url"].includes(k))||!uuid(assessmentId))return send(res,400,{error:"Select a valid assignment."});
+    if(submissionText.length>20000)return send(res,400,{error:"Assignment text must be 20,000 characters or fewer."});
+    if(!submissionText&&!rawUrl)return send(res,400,{error:"Write your assignment response or provide a resource link."});
+    let resourceUrl=null;
+    if(rawUrl){
+      try{const parsed=new URL(rawUrl);if(parsed.protocol!=="https:"||parsed.username||parsed.password)return send(res,400,{error:"Resource links must use a secure HTTPS address."});resourceUrl=parsed.toString();}
+      catch{return send(res,400,{error:"Enter a valid HTTPS resource link."});}
+      if(resourceUrl.length>2048)return send(res,400,{error:"Resource link is too long."});
+    }
+    const rows=await access.sql`with eligible as (
+      select a.id as assessment_id,a.course_id,e.id as enrolment_id
+      from public.assessments a join public.enrolments e on e.course_id=a.course_id
+      where a.id=${assessmentId}::uuid and a.assessment_type='assignment' and a.status='published'
+        and e.student_id=${access.student.id}::uuid and e.status='active'
+    ), saved as (
+      insert into public.assignment_submissions(assessment_id,enrolment_id,course_id,submission_text,resource_url)
+      select assessment_id,enrolment_id,course_id,${submissionText},${resourceUrl} from eligible
+      on conflict(assessment_id,enrolment_id) do update set
+        submission_text=excluded.submission_text,resource_url=excluded.resource_url,
+        status='submitted',submitted_at=now(),updated_at=now(),reviewed_by=null,reviewed_at=null
+      where public.assignment_submissions.status='submitted'
+      returning id,assessment_id,enrolment_id,status,submitted_at
+    ), logged as (
+      insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
+      select ${access.session.user.id}::uuid,'assignment.submitted','assignment_submission',id,
+        jsonb_build_object('assessment_id',assessment_id,'enrolment_id',enrolment_id) from saved returning id
+    ) select * from saved`;
+    return rows[0]?send(res,200,{submission:rows[0],message:"Assignment submitted successfully."}):send(res,409,{error:"This assignment is unavailable, your enrolment is not active, or your submission has already been reviewed."});
+  }catch(error){
+    console.error("[YSCMT Assignment submission]",error&&error.message?error.message:"Assignment submission failed");
+    return send(res,503,{error:"Your assignment could not be submitted. Please try again."});
+  }
+}
 async function verifyCertificate(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{valid:false,error:"Method not allowed."});}
   const code=typeof req.query?.code==="string"?req.query.code.trim().toUpperCase():"";
@@ -130,4 +178,4 @@ async function verifyCertificate(req,res){
     return send(res,503,{valid:false,error:"Certificate verification is temporarily unavailable."});
   }
 }
-module.exports={studentAssessments,submitQuiz,verifyCertificate};
+module.exports={studentAssessments,submitQuiz,submitAssignment,verifyCertificate};

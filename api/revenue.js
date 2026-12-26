@@ -637,10 +637,11 @@ module.exports=async function handler(req,res){
     if(route==="student-me")return await studentMe(req,res);
     if(route==="student-assessments")return await studentLearning.studentAssessments(req,res);
     if(route==="student-quiz-submit")return await studentLearning.submitQuiz(req,res);
+    if(route==="student-assignment-submit")return await studentLearning.submitAssignment(req,res);
     if(route==="certificate-verify")return await studentLearning.verifyCertificate(req,res);
     if(route==="academy-courses")return await academyCourses(req,res);
     if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
-    if(["admin-student-courses","admin-student-enrolments","admin-student-sessions","admin-student-attendance","admin-student-assessments","admin-student-results","admin-student-certificates"].includes(route))return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
+    if(["admin-student-courses","admin-student-enrolments","admin-student-sessions","admin-student-attendance","admin-student-assessments","admin-student-results","admin-student-certificates","admin-student-submissions"].includes(route))return await studentAcademics.handler(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="featured-init")return await featuredPaymentInit(req,res,getRevenueSql());
     if(route==="featured-verify")return await featuredPaymentVerify(req,res,getRevenueSql());
     if(route==="featured-webhook")return await featuredPaymentWebhook(req,res,getRevenueSql());

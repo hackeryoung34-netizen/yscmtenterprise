@@ -251,6 +251,11 @@ async function results(req,res,sql,actorId){
     select assessment_id,enrolment_id,course_id,${score},${actorId}::uuid,${feedback} from eligible
     on conflict(assessment_id,enrolment_id) do update set score=excluded.score,graded_by=excluded.graded_by,feedback=excluded.feedback,graded_at=now()
     returning id,assessment_id,enrolment_id,course_id,score,feedback,graded_at
+  ), submission_reviewed as (
+    update public.assignment_submissions sub set status='reviewed',reviewed_by=${actorId}::uuid,reviewed_at=now(),updated_at=now()
+    from saved where sub.assessment_id=saved.assessment_id and sub.enrolment_id=saved.enrolment_id
+      and (select assessment_type from public.assessments where id=saved.assessment_id)='assignment'
+    returning sub.id
   ), logged as (
     insert into public.student_admin_audit_logs(actor_user_id,action,entity_type,entity_id,details)
     select ${actorId}::uuid,'assessment_result.graded','assessment_result',id,jsonb_build_object('assessment_id',assessment_id,'enrolment_id',enrolment_id,'score',score) from saved returning id
@@ -384,6 +389,22 @@ async function attendance(req,res,sql,actorId){
   return rows[0]?send(res,200,{record:rows[0]}):send(res,409,{error:"Attendance can only be recorded for an active student enrolled in the session's course."});
 }
 
+async function assignmentSubmissions(req,res,sql){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  const status=clean(req.query&&req.query.status,20);
+  if(status&&!["submitted","reviewed"].includes(status))return send(res,400,{error:"Invalid submission status."});
+  const rows=await sql`select sub.id::text as id,sub.assessment_id::text as assessment_id,sub.enrolment_id::text as enrolment_id,
+    sub.submission_text,sub.resource_url,sub.status,sub.submitted_at,sub.reviewed_at,
+    a.title as assessment_title,a.max_score,s.full_name,s.student_number,c.course_code,c.title as course_title
+    from public.assignment_submissions sub
+    join public.assessments a on a.id=sub.assessment_id
+    join public.enrolments e on e.id=sub.enrolment_id
+    join public.students s on s.id=e.student_id
+    join public.courses c on c.id=sub.course_id
+    where a.assessment_type='assignment' and (${status||null}::text is null or sub.status=${status||null})
+    order by sub.submitted_at desc limit 200`;
+  return send(res,200,{submissions:rows});
+}
 async function handler(req,res,deps){
   try{
     const auth=await authorize(req,res,deps);if(!auth)return;
@@ -395,6 +416,7 @@ async function handler(req,res,deps){
     if(route==="admin-student-assessments")return await assessments(req,res,sql,auth.user.id);
     if(route==="admin-student-results")return await results(req,res,sql,auth.user.id);
     if(route==="admin-student-certificates")return await certificates(req,res,sql,auth.user.id);
+    if(route==="admin-student-submissions")return await assignmentSubmissions(req,res,sql);
     return send(res,404,{error:"Unknown student management route."});
   }catch(error){
     if(error&&error.code==="STUDENT_DATABASE_NOT_CONFIGURED")return send(res,503,{error:"The dedicated Student Management database is not configured."});

@@ -251,8 +251,33 @@
         }else{
           const note=document.createElement("small");note.textContent=assessment.enrolment_status!=="active"?"This course enrolment is completed. New quiz attempts are disabled.":assessment.assessment_status!=="published"?"This quiz is closed. You can review your latest result.":"You have used all attempts for this quiz.";card.append(note);
         }
+      }else if(assessment.assessment_type==="assignment"){
+        const submission=assessment.submission||null;
+        if(submission&&submission.status==="reviewed"){
+          const note=document.createElement("small");note.textContent="Your assignment has been reviewed. See the result and feedback above.";card.append(note);
+        }else if(assessment.assessment_status==="published"&&assessment.enrolment_status==="active"){
+          const form=document.createElement("form");form.style.marginTop="12px";
+          const textLabel=document.createElement("label");textLabel.textContent="Assignment response";
+          const textarea=document.createElement("textarea");textarea.maxLength=20000;textarea.rows=6;textarea.value=submission?submission.submission_text:"";textarea.placeholder="Write your assignment response here…";textarea.style.cssText="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit";
+          textLabel.append(textarea);form.append(textLabel);
+          const urlLabel=document.createElement("label");urlLabel.textContent="Optional HTTPS link (e.g. shared project or document)";
+          const urlInput=document.createElement("input");urlInput.type="url";urlInput.maxLength=2048;urlInput.placeholder="https://…";urlInput.value=submission&&submission.resource_url||"";urlLabel.append(urlInput);form.append(urlLabel);
+          const submit=document.createElement("button");submit.type="submit";submit.className="btn";submit.textContent=submission?"Update assignment submission":"Submit assignment";form.append(submit);
+          const message=document.createElement("p");message.className="small";message.setAttribute("aria-live","polite");form.append(message);
+          if(submission){const prior=document.createElement("small");prior.textContent="Last submitted: "+new Date(submission.submitted_at).toLocaleString();form.prepend(prior);}
+          form.addEventListener("submit",async(event)=>{
+            event.preventDefault();
+            if(!textarea.value.trim()&&!urlInput.value.trim()){message.textContent="Write your response or provide a secure HTTPS resource link.";return;}
+            submit.disabled=true;message.textContent="Submitting assignment securely…";
+            try{const result=await request("/api/student/assignment-submit",{assessment_id:assessment.assessment_id,submission_text:textarea.value.trim(),resource_url:urlInput.value.trim()});message.textContent=result.message||"Assignment submitted.";await loadStudentLearning();}
+            catch(error){message.textContent=error.message;submit.disabled=false;}
+          });
+          card.append(form);
+        }else{
+          const note=document.createElement("small");note.textContent=assessment.assessment_status!=="published"?"This assignment is closed.": "Your course enrolment is not active, so a new submission cannot be made.";card.append(note);
+        }
       }else{
-        const note=document.createElement("small");note.textContent="This assessment is graded by the Academy. Follow the submission instructions provided by your instructor.";card.append(note);
+        const note=document.createElement("small");note.textContent="This exam is administered and graded by the Academy.";card.append(note);
       }
       target.append(card);
     });

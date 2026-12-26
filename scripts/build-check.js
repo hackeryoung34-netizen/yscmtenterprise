@@ -65,6 +65,8 @@ try {
     ["/api/admin/student-certificates", "/api/revenue?route=admin-student-certificates"],
     ["/api/student/assessments", "/api/revenue?route=student-assessments"],
     ["/api/student/quiz-submit", "/api/revenue?route=student-quiz-submit"],
+    ["/api/student/assignment-submit", "/api/revenue?route=student-assignment-submit"],
+    ["/api/admin/student-submissions", "/api/revenue?route=admin-student-submissions"],
     ["/api/certificates/verify", "/api/revenue?route=certificate-verify"]
   ]);
   for (const [source, destination] of requiredRoutes) {
@@ -135,6 +137,10 @@ const studentApiGuards = [
   ["Student quiz UI submits question and option IDs only", fs.existsSync(path.join(root,"portal","index.html")) && fs.readFileSync(path.join(root,"portal","index.html"),"utf8").includes("/api/student/quiz-submit")],
   ["Certificate verification page exists", fs.existsSync(path.join(root,"certificate-verify","index.html"))],
   ["Assessment quiz migration is versioned", fs.existsSync(path.join(root,"database","student-management","006_assessments_quizzes.sql"))],
+  ["Assignment submissions are linked to verified student sessions", fs.existsSync(path.join(root,"api","_lib","student-learning.js")) && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("async function submitAssignment") && fs.readFileSync(path.join(root,"api","_lib","student-learning.js"),"utf8").includes("assignment_submissions")],
+  ["Assignment submission administration is Super Admin protected", studentAcademicSource.includes('route==="admin-student-submissions"') && studentAcademicSource.includes("assignmentSubmissions(req,res,sql)")],
+  ["Assignment submission and review are exposed in the portal dashboards", fs.readFileSync(path.join(root,"portal","index.html"),"utf8").includes("/api/student/assignment-submit") && fs.readFileSync(path.join(root,"admin","index.html"),"utf8").includes("assignmentSubmissionList")],
+  ["Certificate verification supports printing and saving", fs.readFileSync(path.join(root,"certificate-verify","index.html"),"utf8").includes("window.print()")],
 ];
 for (const [label, ok] of studentApiGuards) {
   if (!ok) {
