@@ -177,7 +177,7 @@ async function createPost(req,res) {
   const user=await requireUser(req,res);if(!user)return;
   const body=clean(req.body&&req.body.body,5000);
   const visibility=req.body&&req.body.visibility==="followers"?"followers":"public";
-  const media=Array.isArray(req.body&&req.body.media)?req.body.media.slice(0,4):[];
+  const media=Array.isArray(req.body&&req.body.media)?req.body.media:[];
   if(!body&&!media.length)return send(res,400,{error:"Write something or attach a photo/video before publishing."});
   if(media.length>4)return send(res,400,{error:"You can attach up to four files per post."});
   const db=sql(),verified=[];
