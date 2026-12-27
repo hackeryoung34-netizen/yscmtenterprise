@@ -21,6 +21,46 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/social/auth",
+      "destination": "/api/revenue?route=social&action=auth"
+    },
+    {
+      "source": "/api/social/auth/(.*)",
+      "destination": "/api/revenue?route=social&action=auth&social_path=$1"
+    },
+    {
+      "source": "/api/social/feed",
+      "destination": "/api/revenue?route=social&action=feed"
+    },
+    {
+      "source": "/api/social/me",
+      "destination": "/api/revenue?route=social&action=me"
+    },
+    {
+      "source": "/api/social/posts",
+      "destination": "/api/revenue?route=social&action=posts"
+    },
+    {
+      "source": "/api/social/reactions",
+      "destination": "/api/revenue?route=social&action=react"
+    },
+    {
+      "source": "/api/social/comments",
+      "destination": "/api/revenue?route=social&action=comments"
+    },
+    {
+      "source": "/api/social/follow",
+      "destination": "/api/revenue?route=social&action=follow"
+    },
+    {
+      "source": "/api/social/report",
+      "destination": "/api/revenue?route=social&action=report"
+    },
+    {
+      "source": "/api/social/block",
+      "destination": "/api/revenue?route=social&action=block"
+    },
+    {
       "source": "/api/admin/operations",
       "destination": "/api/revenue?route=admin-operations"
     },
