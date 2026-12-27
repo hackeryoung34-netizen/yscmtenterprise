@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
+import { createAuthMiddleware, APIError } from "better-auth/api";
 import pg from "pg";
 import nodemailer from "nodemailer";
 
@@ -44,6 +45,38 @@ export const auth = betterAuth({
   trustedOrigins: ["https://www.yscmtenterprise.ng","https://yscmtenterprise.ng"],
   advanced: { database: { generateId: "uuid" }, useSecureCookies: true, cookiePrefix: "yscmt_social" },
   session: { expiresIn: 60*60*24*30, updateAge: 60*60*24 },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const returned = ctx.context && ctx.context.returned;
+      const failed = returned instanceof APIError ||
+        Number(returned && returned.status) >= 400 ||
+        Number(returned && returned.statusCode) >= 400 ||
+        Number(returned && returned.body && returned.body.status) >= 400;
+      if (!failed) return;
+      try {
+        const email = String(ctx.body && ctx.body.email || "").trim().toLowerCase();
+        if (!email || email.length > 320) return;
+        const found = await pool.query(
+          'select id from social_auth."user" where lower(email) = $1 limit 1',
+          [email]
+        );
+        if (!found.rows.length) return;
+        const headers = ctx.headers;
+        const rawIp = String(headers && (headers.get("x-real-ip") || headers.get("x-forwarded-for")) || "").split(",")[0].trim();
+        let maskedIp = null;
+        if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\.\d{1,3}$/, ".xxx");
+        else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
+        const userAgent = String(headers && headers.get("user-agent") || "").slice(0, 500) || null;
+        await pool.query(
+          "insert into public.social_security_events(user_id,event_type,ip_address,user_agent) values($1,'failed_sign_in',$2,$3)",
+          [found.rows[0].id, maskedIp, userAgent]
+        );
+      } catch (error) {
+        console.error("[YSCMT Social failed sign-in audit]", error && error.message ? error.message : "Audit event could not be saved");
+      }
+    })
+  },
   databaseHooks: {
     session: {
       create: {
