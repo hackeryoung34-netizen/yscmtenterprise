@@ -259,6 +259,10 @@
     {
       "source": "/api/social/messages",
       "destination": "/api/revenue?route=social&action=messages"
+    },
+    {
+      "source": "/api/social/security-events",
+      "destination": "/api/revenue?route=social&action=security-events"
     }
   ]
 }
