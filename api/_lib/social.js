@@ -43,7 +43,8 @@ async function feed(req,res) {
     u.id as author_id,u.name as author_name,u.image as author_image,sp.username,
     (select count(*)::int from public.social_reactions r where r.post_id=p.id) as reaction_count,
     (select count(*)::int from public.social_comments c where c.post_id=p.id and c.status='published') as comment_count,
-    case when ${user?user.id:null}::uuid is null then null else (select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user?user.id:null}::uuid limit 1) end as my_reaction
+    case when ${user?user.id:null}::uuid is null then null else (select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user?user.id:null}::uuid limit 1) end as my_reaction,
+    case when ${user?user.id:null}::uuid is null then false else exists(select 1 from public.social_follows f where f.follower_id=${user?user.id:null}::uuid and f.followed_id=p.user_id) end as is_following
     from public.social_posts p join social_auth."user" u on u.id=p.user_id
     join public.social_profiles sp on sp.user_id=u.id
     where p.status='published' and p.visibility='public'
@@ -102,8 +103,12 @@ async function follow(req,res) {
   const target=clean(req.body&&req.body.user_id,36);
   if(!/^[0-9a-f-]{36}$/i.test(target)||target===user.id)return send(res,400,{error:"Invalid profile."});
   const db=sql();
+  const targetUser=await db`select id from social_auth."user" where id=${target}::uuid`;
+  if(!targetUser.length)return send(res,404,{error:"Profile not found."});
+  const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${target}::uuid) or (blocker_id=${target}::uuid and blocked_id=${user.id}::uuid) limit 1`;
+  if(blocked.length)return send(res,403,{error:"You cannot follow this profile."});
   const deleted=await db`delete from public.social_follows where follower_id=${user.id}::uuid and followed_id=${target}::uuid returning follower_id`;
-  if(!deleted.length)await db`insert into public.social_follows(follower_id,followed_id) select ${user.id}::uuid,id from social_auth."user" where id=${target}::uuid on conflict do nothing`;
+  if(!deleted.length)await db`insert into public.social_follows(follower_id,followed_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing`;
   return send(res,200,{following:!deleted.length});
 }
 async function report(req,res) {
