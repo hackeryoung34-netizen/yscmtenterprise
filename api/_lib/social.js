@@ -333,15 +333,15 @@ async function discover(req,res){
   const q=clean(req.query&&req.query.q,60).replace(/[\\%_]/g," ").replace(/\s+/g," ").trim();
   if(q.length<2)return send(res,200,{members:[]});
   const db=sql();
-  const rows=await db\`SELECT u.id AS user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=\${user.id}::uuid AND fr.recipient_id=u.id) OR (fr.requester_id=u.id AND fr.recipient_id=\${user.id}::uuid))) AS already_friends,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=\${user.id}::uuid AND fr.recipient_id=u.id) AS request_pending,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=u.id AND fr.recipient_id=\${user.id}::uuid) AS incoming_request
+  const rows=await db`SELECT u.id AS user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,
+    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) OR (fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid))) AS already_friends,
+    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) AS request_pending,
+    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid) AS incoming_request
     FROM social_auth."user" u JOIN public.social_profiles sp ON sp.user_id=u.id
-    WHERE u."emailVerified"=true AND u.id<>\${user.id}::uuid
-      AND (u.name ILIKE ('%'||\${q}||'%') OR sp.username ILIKE ('%'||\${q}||'%') OR coalesce(sp.bio,'') ILIKE ('%'||\${q}||'%'))
-      AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=\${user.id}::uuid AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=\${user.id}::uuid))
-    ORDER BY sp.username ASC LIMIT 25\`;
+    WHERE u."emailVerified"=true AND u.id<>${user.id}::uuid
+      AND (u.name ILIKE ('%'||${q}||'%') OR sp.username ILIKE ('%'||${q}||'%') OR coalesce(sp.bio,'') ILIKE ('%'||${q}||'%'))
+      AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=${user.id}::uuid AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.id}::uuid))
+    ORDER BY sp.username ASC LIMIT 25`;
   const members=await Promise.all(rows.map(async row=>({user_id:row.user_id,name:row.name,username:row.username,bio:row.bio||"",avatar_url:await signedMediaUrl(row.avatar_object_key),already_friends:row.already_friends,request_pending:row.request_pending,incoming_request:row.incoming_request})));
   return send(res,200,{members});
 }
