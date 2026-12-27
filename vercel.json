@@ -37,6 +37,10 @@
       "destination": "/api/revenue?route=social&action=me"
     },
     {
+      "source": "/api/social/profile",
+      "destination": "/api/revenue?route=social&action=profile"
+    },
+    {
       "source": "/api/social/posts",
       "destination": "/api/revenue?route=social&action=posts"
     },
