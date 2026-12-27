@@ -1,6 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { randomUUID } = require("node:crypto");
-const { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, PutBucketCorsCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 let sqlClient;
 function sql() {
@@ -24,6 +24,7 @@ const MEDIA_TYPES = new Map([
   ["video/webm",{kind:"video",ext:"webm",max:50*1024*1024}]
 ]);
 let mediaClient;
+let mediaCorsReady;
 function mediaStore(){
   if(!mediaClient){
     const e=process.env;
@@ -33,6 +34,18 @@ function mediaStore(){
   return mediaClient;
 }
 function mediaBucket(){return process.env.YSCMT_SOCIAL_BUCKET||"yscmt-social-media";}
+async function ensureMediaCors(){
+  if(!mediaCorsReady){
+    mediaCorsReady=mediaStore().send(new PutBucketCorsCommand({Bucket:mediaBucket(),CORSConfiguration:{CORSRules:[{
+      AllowedOrigins:["https://www.yscmtenterprise.ng","https://yscmtenterprise.ng"],
+      AllowedMethods:["GET","PUT","HEAD"],
+      AllowedHeaders:["*"],
+      ExposeHeaders:["ETag"],
+      MaxAgeSeconds:3600
+    }]}})).catch(error=>{mediaCorsReady=null;throw error;});
+  }
+  await mediaCorsReady;
+}
 async function signedMediaUrl(key){
   if(!key)return null;
   return getSignedUrl(mediaStore(),new GetObjectCommand({Bucket:mediaBucket(),Key:key}),{expiresIn:300});
@@ -53,6 +66,7 @@ async function mediaPresign(req,res){
   if(["avatar","cover"].includes(purpose)&&rule.kind!=="image")return send(res,415,{error:"Profile and cover photos must be images."});
   if(!["avatar","cover","post"].includes(purpose))return send(res,400,{error:"Invalid upload purpose."});
   try{
+    await ensureMediaCors();
     const key="social/"+user.id+"/"+purpose+"/"+randomUUID()+"."+rule.ext;
     const command=new PutObjectCommand({Bucket:mediaBucket(),Key:key,ContentType:type,ContentLength:size});
     const url=await getSignedUrl(mediaStore(),command,{expiresIn:300});
