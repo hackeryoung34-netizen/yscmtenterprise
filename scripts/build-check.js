@@ -249,7 +249,7 @@ const socialMediaGuards = [
   ["Social media uploads require a verified session", socialApiSource.includes('const user=await requireUser(req,res);if(!user)return;') && socialApiSource.includes("async function mediaPresign")],
   ["Social media uploads use short-lived signed PUT URLs", socialApiSource.includes("getSignedUrl(mediaStore(),command,{expiresIn:300})")],
   ["Social storage CORS is restricted to YSCMT website origins", socialApiSource.includes("PutBucketCorsCommand") && socialApiSource.includes("https://www.yscmtenterprise.ng") && socialApiSource.includes("https://yscmtenterprise.ng")],
-  ["Social media uploads restrict MIME types and sizes", socialApiSource.includes('["video/mp4"') && socialApiSource.includes("50*1024*1024") && socialApiSource.includes("15*1024*1024") && socialApiSource.includes("video/quicktime")],
+  ["Social media uploads restrict MIME types and sizes, with 1 GB post media and 15 MB profile images", socialApiSource.includes('["video/mp4"') && socialApiSource.includes("MAX_POST_MEDIA_BYTES=1024*1024*1024") && socialApiSource.includes("MAX_PROFILE_IMAGE_BYTES=15*1024*1024") && socialApiSource.includes("video/quicktime") && socialApiSource.includes("size>rule.max")],
   ["Profile images are restricted to the signed-in user's object prefix", socialApiSource.includes('"social/"+user.id+"/"+purpose+"/"')],
   ["Post media is verified against object storage before publishing", socialApiSource.includes("checkUploadedObject(key,type,size)") && socialApiSource.includes("social_post_media")],
   ["Uploaded images and videos are checked by file signature", socialApiSource.includes('subarray(4,8).toString("ascii")==="ftyp"') && socialApiSource.includes("0x1a,0x45,0xdf,0xa3")],
