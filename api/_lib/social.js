@@ -235,15 +235,38 @@ async function react(req,res) {
   return send(res,200,{reacted:!removed.length});
 }
 async function comment(req,res) {
-  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  const db=sql();
+  if(req.method==="GET"){
+    const postId=clean(req.query&&req.query.post_id,36);
+    if(!/^[0-9a-f-]{36}$/i.test(postId))return send(res,400,{error:"A valid post is required."});
+    const viewer=await sessionFor(req),viewerId=viewer&&viewer.user&&viewer.user.emailVerified===true?viewer.user.id:null;
+    const visible=await db`select p.id from public.social_posts p where p.id=${postId}::uuid and p.status='published' and p.visibility='public'
+      and not exists(select 1 from public.social_blocks b where
+        (b.blocker_id=p.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
+        or (b.blocker_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=p.user_id))`;
+    if(!visible.length)return send(res,404,{error:"Post not found."});
+    const rows=await db`select c.id,c.body,c.created_at,u.id as author_id,u.name as author_name,sp.username,sp.avatar_object_key
+      from public.social_comments c join social_auth."user" u on u.id=c.user_id
+      join public.social_profiles sp on sp.user_id=u.id
+      where c.post_id=${postId}::uuid and c.status='published'
+      and not exists(select 1 from public.social_blocks b where
+        (b.blocker_id=c.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
+        or (b.blocker_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=c.user_id))
+      order by c.created_at asc limit 50`;
+    const comments=await Promise.all(rows.map(async row=>({...row,avatar_url:await signedMediaUrl(row.avatar_object_key)})));
+    return send(res,200,{comments});
+  }
+  if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
   const postId=clean(req.body&&req.body.post_id,36),body=clean(req.body&&req.body.body,1500);
   if(!/^[0-9a-f-]{36}$/i.test(postId)||!body)return send(res,400,{error:"A post and comment are required."});
-  const db=sql();
   const rows=await db`insert into public.social_comments(post_id,user_id,body)
     select p.id,${user.id}::uuid,${body} from public.social_posts p
-    where p.id=${postId}::uuid and p.status='published' returning id,body,created_at`;
-  if(!rows.length)return send(res,404,{error:"Post not found."});
+    where p.id=${postId}::uuid and p.status='published' and p.visibility='public'
+      and not exists(select 1 from public.social_blocks b where
+        (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id))
+    returning id,body,created_at`;
+  if(!rows.length)return send(res,404,{error:"Post not found or unavailable."});
   return send(res,201,{comment:rows[0]});
 }
 async function follow(req,res) {
