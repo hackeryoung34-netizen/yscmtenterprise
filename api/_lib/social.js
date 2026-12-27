@@ -153,8 +153,11 @@ async function me(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
   const profile=await ensureProfile(user);
-  const photos=await sql()`select avatar_object_key,cover_object_key from public.social_profiles where user_id=${user.id}::uuid`;
-  return send(res,200,{user:{id:user.id,name:user.name,email:user.email,image:user.image||null},profile,avatar_url:await signedMediaUrl(photos[0]?.avatar_object_key),cover_url:await signedMediaUrl(photos[0]?.cover_object_key)});
+  const [photos,security]=await Promise.all([
+    sql()`select avatar_object_key,cover_object_key from public.social_profiles where user_id=${user.id}::uuid`,
+    sql()`select coalesce("twoFactorEnabled",false) as two_factor_enabled from social_auth."user" where id=${user.id}::uuid`
+  ]);
+  return send(res,200,{user:{id:user.id,name:user.name,email:user.email,image:user.image||null,twoFactorEnabled:security[0]?.two_factor_enabled===true},profile,avatar_url:await signedMediaUrl(photos[0]?.avatar_object_key),cover_url:await signedMediaUrl(photos[0]?.cover_object_key)});
 }
 async function profile(req,res) {
   const db=sql();
