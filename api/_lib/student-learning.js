@@ -41,10 +41,11 @@ async function studentAssessments(req,res){
     where e.student_id=${access.student.id}::uuid and e.status in ('active','completed')`;
     const certificates=await access.sql`select certificate_number,verification_code,status,issued_at,course_id::text as course_id
       from public.certificates where student_id=${access.student.id}::uuid order by issued_at desc`;
-    const submissions=await access.sql`select assessment_id::text as assessment_id,enrolment_id::text as enrolment_id,
-      submission_text,resource_url,status,submitted_at,reviewed_at
-      from public.assignment_submissions
-      where enrolment_id in (select id from public.enrolments where student_id=${access.student.id}::uuid)`;
+    const submissions=await access.sql`select sub.assessment_id::text as assessment_id,sub.enrolment_id::text as enrolment_id,
+      sub.submission_text,sub.resource_url,sub.status,sub.submitted_at,sub.reviewed_at,
+      coalesce((select json_agg(json_build_object('id',f.id,'original_filename',f.original_filename,'content_type',f.content_type,'file_size_bytes',f.file_size_bytes,'created_at',f.created_at) order by f.created_at) from public.assignment_submission_files f where f.submission_id=sub.id),'[]'::json) as files
+      from public.assignment_submissions sub
+      where sub.enrolment_id in (select id from public.enrolments where student_id=${access.student.id}::uuid)`;
     const submissionMap=new Map(submissions.map(item=>[item.assessment_id+":"+item.enrolment_id,item]));
     const assessmentItems=rows[0].assessments||[];
     for(const item of assessmentItems)item.submission=submissionMap.get(item.assessment_id+":"+item.enrolment_id)||null;
