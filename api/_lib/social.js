@@ -284,45 +284,45 @@ async function friends(req,res) {
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
   if(req.method==="GET"){
-    const friendsList=await db\`SELECT fr.id,CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END AS user_id,u.name,sp.username,fr.updated_at
+    const friendsList=await db`SELECT fr.id,CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END AS user_id,u.name,sp.username,fr.updated_at
       FROM public.social_friend_requests fr JOIN social_auth."user" u ON u.id=CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END
       JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.status='accepted' AND (fr.requester_id=${user.id}::uuid OR fr.recipient_id=${user.id}::uuid) ORDER BY fr.updated_at DESC LIMIT 200\`;
-    const incoming=await db\`SELECT fr.id,fr.requester_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
+      WHERE fr.status='accepted' AND (fr.requester_id=${user.id}::uuid OR fr.recipient_id=${user.id}::uuid) ORDER BY fr.updated_at DESC LIMIT 200`;
+    const incoming=await db`SELECT fr.id,fr.requester_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
       JOIN social_auth."user" u ON u.id=fr.requester_id JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.recipient_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100\`;
-    const outgoing=await db\`SELECT fr.id,fr.recipient_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
+      WHERE fr.recipient_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100`;
+    const outgoing=await db`SELECT fr.id,fr.recipient_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
       JOIN social_auth."user" u ON u.id=fr.recipient_id JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.requester_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100\`;
+      WHERE fr.requester_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100`;
     return send(res,200,{friends:friendsList,incoming,outgoing});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
   const action=clean(req.body&&req.body.action,12),target=clean(req.body&&req.body.user_id,36),requestId=clean(req.body&&req.body.request_id,36);
   if(action==="request"){
     if(!/^[0-9a-f-]{36}$/i.test(target)||target===user.id)return send(res,400,{error:"Invalid member."});
-    const blocked=await db\`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${target}::uuid) OR (blocker_id=${target}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1\`;
+    const blocked=await db`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${target}::uuid) OR (blocker_id=${target}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1`;
     if(blocked.length)return send(res,403,{error:"Friend requests are unavailable."});
-    const targetRows=await db\`SELECT id FROM social_auth."user" WHERE id=${target}::uuid AND "emailVerified"=true\`;
+    const targetRows=await db`SELECT id FROM social_auth."user" WHERE id=${target}::uuid AND "emailVerified"=true`;
     if(!targetRows.length)return send(res,404,{error:"Member not found."});
-    const already=await db\`SELECT id FROM public.social_friend_requests WHERE status='accepted' AND ((requester_id=${user.id}::uuid AND recipient_id=${target}::uuid) OR (requester_id=${target}::uuid AND recipient_id=${user.id}::uuid)) LIMIT 1\`;
+    const already=await db`SELECT id FROM public.social_friend_requests WHERE status='accepted' AND ((requester_id=${user.id}::uuid AND recipient_id=${target}::uuid) OR (requester_id=${target}::uuid AND recipient_id=${user.id}::uuid)) LIMIT 1`;
     if(already.length)return send(res,409,{error:"You are already friends."});
-    const reverse=await db\`SELECT id FROM public.social_friend_requests WHERE requester_id=${target}::uuid AND recipient_id=${user.id}::uuid AND status='pending' LIMIT 1\`;
+    const reverse=await db`SELECT id FROM public.social_friend_requests WHERE requester_id=${target}::uuid AND recipient_id=${user.id}::uuid AND status='pending' LIMIT 1`;
     if(reverse.length)return send(res,409,{error:"This member already sent you a request. Accept it in Friend Requests."});
-    const rows=await db\`INSERT INTO public.social_friend_requests(requester_id,recipient_id,status) VALUES(${user.id}::uuid,${target}::uuid,'pending')
+    const rows=await db`INSERT INTO public.social_friend_requests(requester_id,recipient_id,status) VALUES(${user.id}::uuid,${target}::uuid,'pending')
       ON CONFLICT(requester_id,recipient_id) DO UPDATE SET status='pending',updated_at=now()
-      WHERE public.social_friend_requests.status IN ('declined','cancelled') RETURNING id\`;
+      WHERE public.social_friend_requests.status IN ('declined','cancelled') RETURNING id`;
     if(!rows.length)return send(res,409,{error:"A request is already pending."});
-    await db\`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-      VALUES(${target}::uuid,${user.id}::uuid,'friend_request',${rows[0].id}::uuid,${clean(user.name,80)+" sent you a friend request."})\`;
+    await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+      VALUES(${target}::uuid,${user.id}::uuid,'friend_request',${rows[0].id}::uuid,${clean(user.name,80)+" sent you a friend request."})`;
     return send(res,201,{sent:true,request_id:rows[0].id});
   }
   if(["accept","decline"].includes(action)){
     if(!/^[0-9a-f-]{36}$/i.test(requestId))return send(res,400,{error:"Invalid request."});
     const status=action==="accept"?"accepted":"declined";
-    const rows=await db\`UPDATE public.social_friend_requests SET status=${status},updated_at=now() WHERE id=${requestId}::uuid AND recipient_id=${user.id}::uuid AND status='pending' RETURNING requester_id\`;
+    const rows=await db`UPDATE public.social_friend_requests SET status=${status},updated_at=now() WHERE id=${requestId}::uuid AND recipient_id=${user.id}::uuid AND status='pending' RETURNING requester_id`;
     if(!rows.length)return send(res,404,{error:"Pending request not found."});
-    if(action==="accept")await db\`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-      VALUES(${rows[0].requester_id}::uuid,${user.id}::uuid,'friend_accepted',${requestId}::uuid,${clean(user.name,80)+" accepted your friend request."})\`;
+    if(action==="accept")await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+      VALUES(${rows[0].requester_id}::uuid,${user.id}::uuid,'friend_accepted',${requestId}::uuid,${clean(user.name,80)+" accepted your friend request."})`;
     return send(res,200,{[action]:true});
   }
   return send(res,400,{error:"Unknown action."});
@@ -331,16 +331,16 @@ async function notifications(req,res){
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
   if(req.method==="GET"){
-    const rows=await db\`SELECT n.id,n.notification_type,n.entity_id,n.message,n.read_at,n.created_at,u.name AS actor_name,sp.username AS actor_username
+    const rows=await db`SELECT n.id,n.notification_type,n.entity_id,n.message,n.read_at,n.created_at,u.name AS actor_name,sp.username AS actor_username
       FROM public.social_notifications n LEFT JOIN social_auth."user" u ON u.id=n.actor_id LEFT JOIN public.social_profiles sp ON sp.user_id=n.actor_id
-      WHERE n.recipient_id=${user.id}::uuid ORDER BY n.created_at DESC LIMIT 100\`;
-    const unread=await db\`SELECT count(*)::int AS count FROM public.social_notifications WHERE recipient_id=${user.id}::uuid AND read_at IS NULL\`;
+      WHERE n.recipient_id=${user.id}::uuid ORDER BY n.created_at DESC LIMIT 100`;
+    const unread=await db`SELECT count(*)::int AS count FROM public.social_notifications WHERE recipient_id=${user.id}::uuid AND read_at IS NULL`;
     return send(res,200,{notifications:rows,unread_count:unread[0].count});
   }
   if(req.method==="PATCH"){
     const id=clean(req.body&&req.body.id,36);
-    if(id&&/^[0-9a-f-]{36}$/i.test(id))await db\`UPDATE public.social_notifications SET read_at=now() WHERE id=${id}::uuid AND recipient_id=${user.id}::uuid\`;
-    else if(req.body&&req.body.all===true)await db\`UPDATE public.social_notifications SET read_at=now() WHERE recipient_id=${user.id}::uuid AND read_at IS NULL\`;
+    if(id&&/^[0-9a-f-]{36}$/i.test(id))await db`UPDATE public.social_notifications SET read_at=now() WHERE id=${id}::uuid AND recipient_id=${user.id}::uuid`;
+    else if(req.body&&req.body.all===true)await db`UPDATE public.social_notifications SET read_at=now() WHERE recipient_id=${user.id}::uuid AND read_at IS NULL`;
     else return send(res,400,{error:"Choose a notification or mark all as read."});
     return send(res,200,{updated:true});
   }
@@ -353,41 +353,41 @@ async function messages(req,res){
     const cid=clean(req.query&&req.query.conversation_id,36);
     if(cid){
       if(!/^[0-9a-f-]{36}$/i.test(cid))return send(res,400,{error:"Invalid conversation."});
-      const member=await db\`SELECT 1 FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id=${user.id}::uuid\`;
+      const member=await db`SELECT 1 FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id=${user.id}::uuid`;
       if(!member.length)return send(res,404,{error:"Conversation not found."});
-      const rows=await db\`SELECT m.id,m.sender_id,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
-        JOIN social_auth."user" u ON u.id=m.sender_id WHERE m.conversation_id=${cid}::uuid ORDER BY m.created_at ASC LIMIT 200\`;
-      await db\`UPDATE public.social_messages SET read_at=now() WHERE conversation_id=${cid}::uuid AND sender_id<>${user.id}::uuid AND read_at IS NULL\`;
+      const rows=await db`SELECT m.id,m.sender_id,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
+        JOIN social_auth."user" u ON u.id=m.sender_id WHERE m.conversation_id=${cid}::uuid ORDER BY m.created_at ASC LIMIT 200`;
+      await db`UPDATE public.social_messages SET read_at=now() WHERE conversation_id=${cid}::uuid AND sender_id<>${user.id}::uuid AND read_at IS NULL`;
       return send(res,200,{messages:rows});
     }
-    const rows=await db\`SELECT c.id AS conversation_id,c.updated_at,
+    const rows=await db`SELECT c.id AS conversation_id,c.updated_at,
       (SELECT u.name FROM public.social_conversation_members cm JOIN social_auth."user" u ON u.id=cm.user_id WHERE cm.conversation_id=c.id AND cm.user_id<>${user.id}::uuid LIMIT 1) AS other_name,
       (SELECT sp.username FROM public.social_conversation_members cm JOIN public.social_profiles sp ON sp.user_id=cm.user_id WHERE cm.conversation_id=c.id AND cm.user_id<>${user.id}::uuid LIMIT 1) AS other_username,
       (SELECT m.body FROM public.social_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
       (SELECT count(*)::int FROM public.social_messages m WHERE m.conversation_id=c.id AND m.sender_id<>${user.id}::uuid AND m.read_at IS NULL) AS unread_count
       FROM public.social_conversations c JOIN public.social_conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=${user.id}::uuid
-      ORDER BY c.updated_at DESC LIMIT 100\`;
+      ORDER BY c.updated_at DESC LIMIT 100`;
     return send(res,200,{conversations:rows});
   }
   if(req.method==="POST"){
     const recipient=clean(req.body&&req.body.recipient_id,36),body=clean(req.body&&req.body.body,5000);
     if(!/^[0-9a-f-]{36}$/i.test(recipient)||recipient===user.id||!body)return send(res,400,{error:"Choose a friend and enter a message."});
-    const blocked=await db\`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${recipient}::uuid) OR (blocker_id=${recipient}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1\`;
-    const friend=await db\`SELECT 1 FROM public.social_friend_requests WHERE status='accepted' AND ((requester_id=${user.id}::uuid AND recipient_id=${recipient}::uuid) OR (requester_id=${recipient}::uuid AND recipient_id=${user.id}::uuid)) LIMIT 1\`;
+    const blocked=await db`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${recipient}::uuid) OR (blocker_id=${recipient}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1`;
+    const friend=await db`SELECT 1 FROM public.social_friend_requests WHERE status='accepted' AND ((requester_id=${user.id}::uuid AND recipient_id=${recipient}::uuid) OR (requester_id=${recipient}::uuid AND recipient_id=${user.id}::uuid)) LIMIT 1`;
     if(blocked.length||!friend.length)return send(res,403,{error:"Messaging is available to friends only."});
-    const found=await db\`SELECT c.id FROM public.social_conversations c
+    const found=await db`SELECT c.id FROM public.social_conversations c
       JOIN public.social_conversation_members a ON a.conversation_id=c.id AND a.user_id=${user.id}::uuid
       JOIN public.social_conversation_members b ON b.conversation_id=c.id AND b.user_id=${recipient}::uuid
       WHERE c.conversation_type='direct' AND (SELECT count(*) FROM public.social_conversation_members x WHERE x.conversation_id=c.id)=2
-      ORDER BY c.created_at DESC LIMIT 1\`;
+      ORDER BY c.created_at DESC LIMIT 1`;
     let cid=found[0]?.id;
     if(!cid){
-      const created=await db\`INSERT INTO public.social_conversations(conversation_type) VALUES('direct') RETURNING id\`;cid=created[0].id;
-      await db\`INSERT INTO public.social_conversation_members(conversation_id,user_id) VALUES(${cid}::uuid,${user.id}::uuid),(${cid}::uuid,${recipient}::uuid)\`;
+      const created=await db`INSERT INTO public.social_conversations(conversation_type) VALUES('direct') RETURNING id`;cid=created[0].id;
+      await db`INSERT INTO public.social_conversation_members(conversation_id,user_id) VALUES(${cid}::uuid,${user.id}::uuid),(${cid}::uuid,${recipient}::uuid)`;
     }
-    const inserted=await db\`INSERT INTO public.social_messages(conversation_id,sender_id,body) VALUES(${cid}::uuid,${user.id}::uuid,${body}) RETURNING id,body,created_at\`;
-    await db\`UPDATE public.social_conversations SET updated_at=now() WHERE id=${cid}::uuid\`;
-    await db\`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) VALUES(${recipient}::uuid,${user.id}::uuid,'message',${cid}::uuid,${clean(user.name,80)+" sent you a message."})\`;
+    const inserted=await db`INSERT INTO public.social_messages(conversation_id,sender_id,body) VALUES(${cid}::uuid,${user.id}::uuid,${body}) RETURNING id,body,created_at`;
+    await db`UPDATE public.social_conversations SET updated_at=now() WHERE id=${cid}::uuid`;
+    await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) VALUES(${recipient}::uuid,${user.id}::uuid,'message',${cid}::uuid,${clean(user.name,80)+" sent you a message."})`;
     return send(res,201,{conversation_id:cid,message:inserted[0]});
   }
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
