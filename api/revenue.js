@@ -12,6 +12,7 @@ const studentAcademics = require("./_lib/student-academics");
 const { getStudentSql } = require("./_lib/student-db");
 const studentLearning = require("./_lib/student-learning");
 const studentAssignmentFiles = require("./_lib/student-assignment-files");
+const social = require("./_lib/social");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -609,6 +610,7 @@ module.exports=async function handler(req,res){
   const route=clean(req.query&&req.query.route,30);
   try{if(req.method==="POST"||req.method==="PATCH")await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   try{
+    if(route==="social")return await social.handler(req,res,clean(req.query&&req.query.action,30));
     if(route==="admin-operations")return await adminOperations(req,res);
     if(route==="admin-products")return await adminProducts(req,res);
     if(route==="admin-site-content")return await adminSiteContent(req,res);
