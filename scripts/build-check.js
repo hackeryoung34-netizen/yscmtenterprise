@@ -248,6 +248,7 @@ const socialPageSource = fs.existsSync(socialPagePath) ? fs.readFileSync(socialP
 const socialMediaGuards = [
   ["Social media uploads require a verified session", socialApiSource.includes('const user=await requireUser(req,res);if(!user)return;') && socialApiSource.includes("async function mediaPresign")],
   ["Social media uploads use short-lived signed PUT URLs", socialApiSource.includes("getSignedUrl(mediaStore(),command,{expiresIn:300})")],
+  ["Social storage CORS is restricted to YSCMT website origins", socialApiSource.includes("PutBucketCorsCommand") && socialApiSource.includes("https://www.yscmtenterprise.ng") && socialApiSource.includes("https://yscmtenterprise.ng")],
   ["Social media uploads restrict MIME types and sizes", socialApiSource.includes('["video/mp4"') && socialApiSource.includes("50*1024*1024") && socialApiSource.includes("15*1024*1024")],
   ["Profile images are restricted to the signed-in user's object prefix", socialApiSource.includes('"social/"+user.id+"/"+purpose+"/"')],
   ["Post media is verified against object storage before publishing", socialApiSource.includes("checkUploadedObject(key,type,size)") && socialApiSource.includes("social_post_media")],
