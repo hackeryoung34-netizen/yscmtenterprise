@@ -16,13 +16,15 @@ function send(res,status,data) {
   return res.send(JSON.stringify(data));
 }
 function clean(v,max){return typeof v==="string"?v.trim().slice(0,max):"";}
+const MAX_POST_MEDIA_BYTES=1024*1024*1024;
+const MAX_PROFILE_IMAGE_BYTES=15*1024*1024;
 const MEDIA_TYPES = new Map([
-  ["image/jpeg",{kind:"image",ext:"jpg",max:15*1024*1024}],
-  ["image/png",{kind:"image",ext:"png",max:15*1024*1024}],
-  ["image/webp",{kind:"image",ext:"webp",max:15*1024*1024}],
-  ["video/mp4",{kind:"video",ext:"mp4",max:50*1024*1024}],
-  ["video/quicktime",{kind:"video",ext:"mov",max:50*1024*1024}],
-  ["video/webm",{kind:"video",ext:"webm",max:50*1024*1024}]
+  ["image/jpeg",{kind:"image",ext:"jpg",max:MAX_POST_MEDIA_BYTES}],
+  ["image/png",{kind:"image",ext:"png",max:MAX_POST_MEDIA_BYTES}],
+  ["image/webp",{kind:"image",ext:"webp",max:MAX_POST_MEDIA_BYTES}],
+  ["video/mp4",{kind:"video",ext:"mp4",max:MAX_POST_MEDIA_BYTES}],
+  ["video/quicktime",{kind:"video",ext:"mov",max:MAX_POST_MEDIA_BYTES}],
+  ["video/webm",{kind:"video",ext:"webm",max:MAX_POST_MEDIA_BYTES}]
 ]);
 let mediaClient;
 let mediaCorsReady;
@@ -74,6 +76,7 @@ async function mediaPresign(req,res){
   const rule=MEDIA_TYPES.get(type);
   if(!rule||!Number.isSafeInteger(size)||size<1||size>rule.max)return send(res,400,{error:"Unsupported file type or file is too large."});
   if(["avatar","cover"].includes(purpose)&&rule.kind!=="image")return send(res,415,{error:"Profile and cover photos must be images."});
+  if(["avatar","cover"].includes(purpose)&&size>MAX_PROFILE_IMAGE_BYTES)return send(res,400,{error:"Profile and cover photos are limited to 15 MB."});
   if(!["avatar","cover","post"].includes(purpose))return send(res,400,{error:"Invalid upload purpose."});
   try{
     await ensureMediaCors();
@@ -92,7 +95,7 @@ async function mediaProfile(req,res){
   const size=Number(req.body&&req.body.file_size_bytes);
   const rule=MEDIA_TYPES.get(type);
   if(!["avatar","cover"].includes(purpose)||!rule||rule.kind!=="image"||!key.startsWith("social/"+user.id+"/"+purpose+"/"))return send(res,400,{error:"Invalid profile image upload."});
-  if(!Number.isSafeInteger(size)||size<1||size>rule.max)return send(res,400,{error:"Invalid image size."});
+  if(!Number.isSafeInteger(size)||size<1||size>MAX_PROFILE_IMAGE_BYTES)return send(res,400,{error:"Profile and cover photos are limited to 15 MB."});
   try{
     await checkUploadedObject(key,type,size);
     const db=sql();
