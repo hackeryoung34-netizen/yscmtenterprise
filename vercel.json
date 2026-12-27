@@ -173,6 +173,14 @@
       "destination": "/api/revenue?route=admin-student-submissions"
     },
     {
+      "source": "/api/student/assignment-files",
+      "destination": "/api/revenue?route=student-assignment-files"
+    },
+    {
+      "source": "/api/admin/assignment-file",
+      "destination": "/api/revenue?route=admin-assignment-file"
+    },
+    {
       "source": "/api/certificates/verify",
       "destination": "/api/revenue?route=certificate-verify"
     }
