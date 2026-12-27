@@ -12,6 +12,7 @@ const studentAcademics = require("./_lib/student-academics");
 const { getStudentSql } = require("./_lib/student-db");
 const studentLearning = require("./_lib/student-learning");
 const studentAssignmentFiles = require("./_lib/student-assignment-files");
+const studentAssignmentFiles = require("./_lib/student-assignment-files");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
