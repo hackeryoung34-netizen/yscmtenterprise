@@ -255,7 +255,7 @@ const socialMediaGuards = [
   ["Uploaded images and videos are checked by file signature", socialApiSource.includes('subarray(4,8).toString("ascii")==="ftyp"') && socialApiSource.includes("0x1a,0x45,0xdf,0xa3")],
   ["Social media schema migrations are versioned", fs.existsSync(path.join(root,"database","social","002_social_media.sql")) && fs.existsSync(path.join(root,"database","social","003_media_only_posts.sql")) && fs.existsSync(path.join(root,"database","social","004_quicktime_video.sql"))],
   ["Social feed signs private media URLs before returning posts", socialApiSource.includes("author_avatar_url:await signedMediaUrl") && socialApiSource.includes("url:await signedMediaUrl(item.object_key)")],
-  ["Social client uploads media directly to private object storage", socialPageSource.includes("/api/social/media/presign") && socialPageSource.includes('method:"PUT"') && socialPageSource.includes("/api/social/media/profile")]
+  ["Social client uploads media directly to private object storage", socialPageSource.includes("/api/social/media/presign") && socialPageSource.includes('xhr.open("PUT",data.upload_url)') && socialPageSource.includes("xhr.upload.onprogress") && socialPageSource.includes("/api/social/media/profile")]
 ];
 for (const [label, ok] of socialMediaGuards) {
   if (!ok) {
