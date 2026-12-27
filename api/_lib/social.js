@@ -60,6 +60,45 @@ async function me(req,res) {
   const profile=await ensureProfile(user);
   return send(res,200,{user:{id:user.id,name:user.name,email:user.email,image:user.image||null},profile});
 }
+async function profile(req,res) {
+  const db=sql();
+  if(req.method==="GET" && typeof req.query.username==="string") {
+    const username=clean(req.query.username,24).toLowerCase();
+    if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid username."});
+    const rows=await db`select u.id,u.name,u.image,sp.username,sp.bio,sp.created_at,
+      (select count(*)::int from public.social_follows f where f.followed_id=u.id) as followers,
+      (select count(*)::int from public.social_follows f where f.follower_id=u.id) as following
+      from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
+      where sp.username=${username} and u."emailVerified"=true limit 1`;
+    if(!rows.length)return send(res,404,{error:"Profile not found."});
+    return send(res,200,{profile:rows[0]});
+  }
+  if(req.method==="GET") {
+    const user=await requireUser(req,res);if(!user)return;
+    const p=await ensureProfile(user);
+    const rows=await db`select sp.username,sp.bio,
+      (select count(*)::int from public.social_follows f where f.followed_id=sp.user_id) as followers,
+      (select count(*)::int from public.social_follows f where f.follower_id=sp.user_id) as following
+      from public.social_profiles sp where sp.user_id=${user.id}::uuid`;
+    return send(res,200,{profile:{...p,...rows[0]}});
+  }
+  if(req.method==="PATCH") {
+    const user=await requireUser(req,res);if(!user)return;
+    const username=clean(req.body&&req.body.username,24).toLowerCase();
+    const bio=clean(req.body&&req.body.bio,240);
+    if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Username must be 3–24 characters using letters, numbers or underscore."});
+    try {
+      const rows=await db`update public.social_profiles set username=${username},bio=${bio},updated_at=now()
+        where user_id=${user.id}::uuid returning username,bio`;
+      if(!rows.length)return send(res,404,{error:"Profile not found."});
+      return send(res,200,{profile:rows[0]});
+    } catch(e) {
+      if(e&&e.code==="23505")return send(res,409,{error:"That username is already taken."});
+      throw e;
+    }
+  }
+  res.setHeader("Allow","GET, PATCH");return send(res,405,{error:"Method not allowed."});
+}
 async function createPost(req,res) {
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
@@ -145,6 +184,7 @@ async function handler(req,res,action) {
     if(action==="auth")return await authHandler(req,res);
     if(action==="feed")return await feed(req,res);
     if(action==="me")return await me(req,res);
+    if(action==="profile")return await profile(req,res);
     if(action==="posts")return await createPost(req,res);
     if(action==="react")return await react(req,res);
     if(action==="comments")return await comment(req,res);
