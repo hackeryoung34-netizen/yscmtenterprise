@@ -21,6 +21,7 @@ const MEDIA_TYPES = new Map([
   ["image/png",{kind:"image",ext:"png",max:15*1024*1024}],
   ["image/webp",{kind:"image",ext:"webp",max:15*1024*1024}],
   ["video/mp4",{kind:"video",ext:"mp4",max:50*1024*1024}],
+  ["video/quicktime",{kind:"video",ext:"mov",max:50*1024*1024}],
   ["video/webm",{kind:"video",ext:"webm",max:50*1024*1024}]
 ]);
 let mediaClient;
@@ -58,7 +59,7 @@ async function checkUploadedObject(key,type,size){
   const valid=type==="image/jpeg"?bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255
     :type==="image/png"?bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
     :type==="image/webp"?bytes.length>=12&&bytes.subarray(0,4).toString("ascii")==="RIFF"&&bytes.subarray(8,12).toString("ascii")==="WEBP"
-    :type==="video/mp4"?bytes.length>=8&&bytes.subarray(4,8).toString("ascii")==="ftyp"
+    :type==="video/mp4"||type==="video/quicktime"?bytes.length>=8&&bytes.subarray(4,8).toString("ascii")==="ftyp"
     :type==="video/webm"?bytes.length>=4&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))
     :false;
   if(!valid)throw new Error("The uploaded file content does not match its selected media type.");
