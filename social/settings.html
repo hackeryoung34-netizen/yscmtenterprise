@@ -33,7 +33,7 @@ async function loadSecurityEvents(){
     if(!rows.length){box.textContent="No sign-in events have been recorded yet. New sign-ins will appear here.";return}
     for(const item of rows){
       const card=document.createElement("div");card.style.cssText="padding:12px 0;border-bottom:1px solid #eee";
-      const title=document.createElement("b");title.textContent="New account sign-in";
+      const title=document.createElement("b");title.textContent=item.event_type==="failed_sign_in"?"Unsuccessful sign-in attempt":"New account sign-in";
       const detail=document.createElement("div");detail.className="muted";detail.style.marginTop="5px";
       detail.textContent=deviceLabel(item.user_agent)+" · "+dateLabel(item.created_at)+(item.ip_address?" · Network: "+item.ip_address:"");
       card.append(title,detail);box.append(card);
