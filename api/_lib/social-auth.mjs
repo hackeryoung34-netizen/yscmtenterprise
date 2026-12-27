@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
 import pg from "pg";
 import nodemailer from "nodemailer";
 
@@ -59,5 +60,6 @@ export const auth = betterAuth({
       intro:"Verify your email address to activate your YSCMT Social account."
     })
   },
-  user: { changeEmail: {enabled:false}, deleteUser: {enabled:false} }
+  user: { changeEmail: {enabled:false}, deleteUser: {enabled:false} },
+  plugins: [twoFactor({ issuer: "YSCMT Social" })]
 });
