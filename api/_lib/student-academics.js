@@ -395,6 +395,7 @@ async function assignmentSubmissions(req,res,sql){
   if(status&&!["submitted","reviewed"].includes(status))return send(res,400,{error:"Invalid submission status."});
   const rows=await sql`select sub.id::text as id,sub.assessment_id::text as assessment_id,sub.enrolment_id::text as enrolment_id,
     sub.submission_text,sub.resource_url,sub.status,sub.submitted_at,sub.reviewed_at,
+    coalesce((select json_agg(json_build_object('id',f.id,'original_filename',f.original_filename,'content_type',f.content_type,'file_size_bytes',f.file_size_bytes) order by f.created_at) from public.assignment_submission_files f where f.submission_id=sub.id),'[]'::json) as files,
     a.title as assessment_title,a.max_score,s.full_name,s.student_number,c.course_code,c.title as course_title
     from public.assignment_submissions sub
     join public.assessments a on a.id=sub.assessment_id
