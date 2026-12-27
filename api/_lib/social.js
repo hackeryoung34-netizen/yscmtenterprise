@@ -228,11 +228,22 @@ async function react(req,res) {
   const kind=clean(req.body&&req.body.reaction,20)||"like";
   if(!/^[0-9a-f-]{36}$/i.test(postId)||!["like","love","celebrate","support"].includes(kind))return send(res,400,{error:"Invalid reaction."});
   const db=sql();
-  const exists=await db`select id from public.social_posts where id=${postId}::uuid and status='published'`;
-  if(!exists.length)return send(res,404,{error:"Post not found."});
-  const removed=await db`delete from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid returning post_id`;
-  if(!removed.length)await db`insert into public.social_reactions(post_id,user_id,reaction) values(${postId}::uuid,${user.id}::uuid,${kind}) on conflict(post_id,user_id) do update set reaction=excluded.reaction`;
-  return send(res,200,{reacted:!removed.length});
+  const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id where p.id=${postId}::uuid and p.status='published' and p.visibility='public'`;
+  if(!posts.length)return send(res,404,{error:"Post not found."});
+  const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${posts[0].user_id}::uuid) or (blocker_id=${posts[0].user_id}::uuid and blocked_id=${user.id}::uuid) limit 1`;
+  if(blocked.length)return send(res,403,{error:"You cannot react to this post."});
+  const current=await db`select reaction from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid limit 1`;
+  if(current.length&&current[0].reaction===kind){
+    await db`delete from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid`;
+    return send(res,200,{reacted:false,reaction:null});
+  }
+  await db`insert into public.social_reactions(post_id,user_id,reaction) values(${postId}::uuid,${user.id}::uuid,${kind}) on conflict(post_id,user_id) do update set reaction=excluded.reaction,created_at=now()`;
+  if(posts[0].user_id!==user.id){
+    const labels={like:"liked",love:"loved",celebrate:"celebrated",support:"supported"};
+    await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+      values(${posts[0].user_id}::uuid,${user.id}::uuid,'reaction',${postId}::uuid,${clean(user.name,80)+" "+labels[kind]+" your post."})`;
+  }
+  return send(res,200,{reacted:true,reaction:kind});
 }
 async function comment(req,res) {
   const db=sql();
@@ -267,6 +278,9 @@ async function comment(req,res) {
         (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id))
     returning id,body,created_at`;
   if(!rows.length)return send(res,404,{error:"Post not found or unavailable."});
+  const owner=await db`select user_id from public.social_posts where id=${postId}::uuid`;
+  if(owner.length&&owner[0].user_id!==user.id)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+    values(${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."})`;
   return send(res,201,{comment:rows[0]});
 }
 async function follow(req,res) {
