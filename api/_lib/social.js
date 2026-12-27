@@ -43,7 +43,7 @@ async function feed(req,res) {
     u.id as author_id,u.name as author_name,u.image as author_image,sp.username,
     (select count(*)::int from public.social_reactions r where r.post_id=p.id) as reaction_count,
     (select count(*)::int from public.social_comments c where c.post_id=p.id and c.status='published') as comment_count,
-    ${user?db`(select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user.id}::uuid limit 1)`:db`null::text`} as my_reaction
+    case when ${user?user.id:null}::uuid is null then null else (select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user?user.id:null}::uuid limit 1) end as my_reaction
     from public.social_posts p join social_auth."user" u on u.id=p.user_id
     join public.social_profiles sp on sp.user_id=u.id
     where p.status='published' and p.visibility='public'
