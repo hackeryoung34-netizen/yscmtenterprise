@@ -390,6 +390,30 @@ async function discover(req,res){
   const members=await Promise.all(rows.map(async row=>({user_id:row.user_id,name:row.name,username:row.username,bio:row.bio||"",avatar_url:await signedMediaUrl(row.avatar_object_key),already_friends:row.already_friends,request_pending:row.request_pending,incoming_request:row.incoming_request})));
   return send(res,200,{members});
 }
+async function sessions(req,res){
+  const active=await sessionFor(req);
+  if(!active||!active.user){return send(res,401,{error:"Sign in to continue."});}
+  if(active.user.emailVerified!==true)return send(res,403,{error:"Verify your email address before using YSCMT Social."});
+  const db=sql(),currentId=active.session&&active.session.id;
+  if(req.method==="GET"){
+    const rows=await db`select id,"createdAt" as created_at,"updatedAt" as updated_at,"expiresAt" as expires_at,"ipAddress" as ip_address,"userAgent" as user_agent from social_auth.session where "userId"=${active.user.id}::uuid order by "createdAt" desc limit 50`;
+    return send(res,200,{sessions:rows.map(row=>({...row,current:row.id===currentId}))});
+  }
+  if(req.method==="POST"){
+    const body=req.body||{};
+    if(body.revoke_others===true){
+      const rows=await db`delete from social_auth.session where "userId"=${active.user.id}::uuid and id<>${currentId}::uuid returning id`;
+      return send(res,200,{revoked_count:rows.length});
+    }
+    const target=clean(body.session_id,36);
+    if(!/^[0-9a-f-]{36}$/i.test(target))return send(res,400,{error:"Choose a valid sign-in session."});
+    if(target===currentId)return send(res,400,{error:"You cannot revoke the session you are currently using. Sign out to end it."});
+    const rows=await db`delete from social_auth.session where id=${target}::uuid and "userId"=${active.user.id}::uuid returning id`;
+    if(!rows.length)return send(res,404,{error:"That session was not found or has already ended."});
+    return send(res,200,{revoked:true});
+  }
+  res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
+}
 async function notificationPreferences(req,res){
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
@@ -505,6 +529,7 @@ async function handler(req,res,action) {
     if(action==="friends")return await friends(req,res);
     if(action==="discover")return await discover(req,res);
     if(action==="notification-preferences")return await notificationPreferences(req,res);
+    if(action==="sessions")return await sessions(req,res);
     if(action==="notifications")return await notifications(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT Social route not found."});
