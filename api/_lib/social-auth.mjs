@@ -47,35 +47,60 @@ export const auth = betterAuth({
   session: { expiresIn: 60*60*24*30, updateAge: 60*60*24 },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/sign-in/email") return;
+      const path = ctx.path;
       const returned = ctx.context && ctx.context.returned;
       const failed = returned instanceof APIError ||
         Number(returned && returned.status) >= 400 ||
         Number(returned && returned.statusCode) >= 400 ||
         Number(returned && returned.body && returned.body.status) >= 400;
-      if (!failed) return;
+      const headers = ctx.headers;
+      const rawIp = String(headers && (headers.get("x-real-ip") || headers.get("x-forwarded-for")) || "").split(",")[0].trim();
+      let maskedIp = null;
+      if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\\.\\d{1,3}$/, ".xxx");
+      else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
+      const userAgent = String(headers && headers.get("user-agent") || "").slice(0, 500) || null;
+
+      if (path === "/sign-in/email" && failed) {
+        try {
+          const email = String(ctx.body && ctx.body.email || "").trim().toLowerCase();
+          if (!email || email.length > 320) return;
+          const found = await pool.query(
+            'select id from social_auth."user" where lower(email) = $1 limit 1',
+            [email]
+          );
+          if (!found.rows.length) return;
+          await pool.query(
+            "insert into public.social_security_events(user_id,event_type,ip_address,user_agent) values($1,'failed_sign_in',$2,$3)",
+            [found.rows[0].id, maskedIp, userAgent]
+          );
+        } catch (error) {
+          console.error("[YSCMT Social failed sign-in audit]", error && error.message ? error.message : "Audit event could not be saved");
+        }
+        return;
+      }
+
+      if (failed) return;
+      const eventTypes = {
+        "/change-password": "password_changed",
+        "/two-factor/enable": "two_factor_enabled",
+        "/two-factor/disable": "two_factor_disabled",
+        "/two-factor/generate-backup-codes": "two_factor_recovery_codes_regenerated"
+      };
+      const eventType = eventTypes[path];
+      if (!eventType) return;
       try {
-        const email = String(ctx.body && ctx.body.email || "").trim().toLowerCase();
-        if (!email || email.length > 320) return;
-        const found = await pool.query(
-          'select id from social_auth."user" where lower(email) = $1 limit 1',
-          [email]
-        );
-        if (!found.rows.length) return;
-        const headers = ctx.headers;
-        const rawIp = String(headers && (headers.get("x-real-ip") || headers.get("x-forwarded-for")) || "").split(",")[0].trim();
-        let maskedIp = null;
-        if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\.\d{1,3}$/, ".xxx");
-        else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
-        const userAgent = String(headers && headers.get("user-agent") || "").slice(0, 500) || null;
+        const session = ctx.context && ctx.context.session;
+        const userId = session && session.user && session.user.id;
+        if (!userId) return;
         await pool.query(
-          "insert into public.social_security_events(user_id,event_type,ip_address,user_agent) values($1,'failed_sign_in',$2,$3)",
-          [found.rows[0].id, maskedIp, userAgent]
+          "insert into public.social_security_events(user_id,event_type,ip_address,user_agent) values($1,$2,$3,$4)",
+          [userId, eventType, maskedIp, userAgent]
         );
       } catch (error) {
-        console.error("[YSCMT Social failed sign-in audit]", error && error.message ? error.message : "Audit event could not be saved");
+        console.error("[YSCMT Social security-change audit]", error && error.message ? error.message : "Audit event could not be saved");
       }
     })
+
   },
   databaseHooks: {
     session: {
