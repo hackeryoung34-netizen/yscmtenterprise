@@ -262,6 +262,11 @@
           textLabel.append(textarea);form.append(textLabel);
           const urlLabel=document.createElement("label");urlLabel.textContent="Optional HTTPS link (e.g. shared project or document)";
           const urlInput=document.createElement("input");urlInput.type="url";urlInput.maxLength=2048;urlInput.placeholder="https://…";urlInput.value=submission&&submission.resource_url||"";urlLabel.append(urlInput);form.append(urlLabel);
+          const fileLabel=document.createElement("label");fileLabel.textContent="Attach files (PDF, JPG or PNG · maximum 4 MB each, 5 files total)";
+          const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";fileInput.multiple=true;fileInput.style.display="block";fileInput.style.marginTop="7px";fileLabel.append(fileInput);form.append(fileLabel);
+          const existingFiles=document.createElement("div");existingFiles.className="small";existingFiles.style.marginTop="8px";
+          (submission&&Array.isArray(submission.files)?submission.files:[]).forEach(file=>{const link=document.createElement("a");link.href="/api/student/assignment-files?file_id="+encodeURIComponent(file.id);link.textContent="Download "+file.original_filename;link.style.display="block";existingFiles.append(link);});
+          if(existingFiles.childNodes.length)form.append(existingFiles);
           const submit=document.createElement("button");submit.type="submit";submit.className="btn";submit.textContent=submission?"Update assignment submission":"Submit assignment";form.append(submit);
           const message=document.createElement("p");message.className="small";message.setAttribute("aria-live","polite");form.append(message);
           if(submission){const prior=document.createElement("small");prior.textContent="Last submitted: "+new Date(submission.submitted_at).toLocaleString();form.prepend(prior);}
@@ -269,7 +274,17 @@
             event.preventDefault();
             if(!textarea.value.trim()&&!urlInput.value.trim()){message.textContent="Write your response or provide a secure HTTPS resource link.";return;}
             submit.disabled=true;message.textContent="Submitting assignment securely…";
-            try{const result=await request("/api/student/assignment-submit",{assessment_id:assessment.assessment_id,submission_text:textarea.value.trim(),resource_url:urlInput.value.trim()});message.textContent=result.message||"Assignment submitted.";await loadStudentLearning();}
+            try{const result=await request("/api/student/assignment-submit",{assessment_id:assessment.assessment_id,submission_text:textarea.value.trim(),resource_url:urlInput.value.trim()});
+              const files=Array.from(fileInput.files||[]);
+              if(files.length>5){throw new Error("Select no more than five files.");}
+              for(const file of files){
+                if(file.size>4*1024*1024)throw new Error(file.name+" exceeds the 4 MB limit.");
+                const type=file.type||(/\.pdf$/i.test(file.name)?"application/pdf":/\.png$/i.test(file.name)?"image/png":/\.jpe?g$/i.test(file.name)?"image/jpeg":"");
+                const upload=await fetch("/api/student/assignment-files?assessment_id="+encodeURIComponent(assessment.assessment_id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":type,"X-File-Name":file.name},body:file});
+                const uploaded=await upload.json().catch(()=>({error:"File upload failed."}));
+                if(!upload.ok)throw new Error(uploaded.error||"File upload failed.");
+              }
+              message.textContent=result.message||"Assignment submitted.";await loadStudentLearning();}
             catch(error){message.textContent=error.message;submit.disabled=false;}
           });
           card.append(form);
