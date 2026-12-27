@@ -237,6 +237,10 @@
       "destination": "/api/revenue?route=certificate-verify"
     },
     {
+      "source": "/api/social/discover",
+      "destination": "/api/revenue?route=social&action=discover"
+    },
+    {
       "source": "/api/social/friends",
       "destination": "/api/revenue?route=social&action=friends"
     },
