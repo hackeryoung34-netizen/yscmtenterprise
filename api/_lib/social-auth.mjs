@@ -1,0 +1,63 @@
+import { betterAuth } from "better-auth";
+import pg from "pg";
+import nodemailer from "nodemailer";
+
+const { Pool } = pg;
+const databaseUrl = process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL || "";
+const authSecret = process.env.BETTER_AUTH_SECRET || "";
+const baseURL = process.env.BETTER_AUTH_URL || "";
+const smtpUser = process.env.YSCMT_GMAIL_SMTP_USER || "";
+const smtpPassword = process.env.YSCMT_GMAIL_SMTP_APP_PASSWORD || "";
+
+if (!databaseUrl || !authSecret || authSecret.length < 32 || !baseURL || !smtpUser || !smtpPassword) {
+  throw new Error("YSCMT Social authentication is not fully configured.");
+}
+const pool = new Pool({
+  connectionString: databaseUrl,
+  max: 3,
+  idleTimeoutMillis: 10000,
+  connectionTimeoutMillis: 7000,
+  options: "-c search_path=social_auth,public"
+});
+const mailer = nodemailer.createTransport({
+  host: "smtp.gmail.com", port: 465, secure: true,
+  auth: { user: smtpUser, pass: smtpPassword }
+});
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function sendMail({to,subject,url,intro}) {
+  const safeUrl=escapeHtml(url);
+  await mailer.sendMail({
+    from: `YSCMT Social <${smtpUser}>`, to, subject,
+    text: `${intro}\n\n${url}\n\nIf you did not request this, ignore this email.`,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>YSCMT Social</h2><p>${escapeHtml(intro)}</p><p><a href="${safeUrl}">Continue securely</a></p><p>If you did not request this, ignore this email.</p></div>`
+  });
+}
+export const auth = betterAuth({
+  appName: "YSCMT Social",
+  baseURL,
+  basePath: "/api/social/auth",
+  secret: authSecret,
+  database: pool,
+  trustedOrigins: ["https://www.yscmtenterprise.ng","https://yscmtenterprise.ng"],
+  advanced: { database: { generateId: "uuid" }, useSecureCookies: true, cookiePrefix: "yscmt_social" },
+  session: { expiresIn: 60*60*24*30, updateAge: 60*60*24 },
+  emailAndPassword: {
+    enabled: true, requireEmailVerification: true, autoSignIn: false,
+    minPasswordLength: 12, maxPasswordLength: 100,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({user,url}) => sendMail({
+      to:user.email, subject:"Reset your YSCMT Social password", url,
+      intro:"A password reset was requested for your YSCMT Social account."
+    })
+  },
+  emailVerification: {
+    sendOnSignUp: true, sendOnSignIn: true, autoSignInAfterVerification: false, expiresIn: 60*60,
+    sendVerificationEmail: async ({user,url}) => sendMail({
+      to:user.email, subject:"Verify your YSCMT Social email", url,
+      intro:"Verify your email address to activate your YSCMT Social account."
+    })
+  },
+  user: { changeEmail: {enabled:false}, deleteUser: {enabled:false} }
+});
