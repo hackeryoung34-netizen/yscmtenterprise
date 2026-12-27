@@ -291,8 +291,36 @@ async function comment(req,res) {
      where coalesce((select comments from public.social_notification_preferences where user_id=${owner[0].user_id}::uuid),true)`;
   return send(res,201,{comment:rows[0]});
 }
+async function connections(req,res) {
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  const username=clean(req.query&&req.query.username,24).toLowerCase();
+  const type=req.query&&req.query.type==="following"?"following":"followers";
+  if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid profile."});
+  const db=sql();
+  const rows=await db`select sp.user_id from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
+    where sp.username=${username} and u."emailVerified"=true limit 1`;
+  if(!rows.length)return send(res,404,{error:"Profile not found."});
+  const profileId=rows[0].user_id;
+  const people=type==="followers"
+    ? await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
+      join social_auth."user" u on u.id=f.follower_id join public.social_profiles sp on sp.user_id=u.id
+      where f.followed_id=${profileId}::uuid and u."emailVerified"=true order by f.created_at desc limit 100`
+    : await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
+      join social_auth."user" u on u.id=f.followed_id join public.social_profiles sp on sp.user_id=u.id
+      where f.follower_id=${profileId}::uuid and u."emailVerified"=true order by f.created_at desc limit 100`;
+  const result=[];
+  for(const person of people)result.push({name:person.name,username:person.username,bio:person.bio,avatar_url:await signedMediaUrl(person.avatar_object_key)});
+  return send(res,200,{type,people:result});
+}
 async function follow(req,res) {
-  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  if(req.method==="GET"){
+    const user=await requireUser(req,res);if(!user)return;
+    const target=clean(req.query&&req.query.user_id,36);
+    if(!/^[0-9a-f-]{36}$/i.test(target))return send(res,400,{error:"Invalid profile."});
+    const rows=await sql()`select 1 from public.social_follows where follower_id=${user.id}::uuid and followed_id=${target}::uuid limit 1`;
+    return send(res,200,{following:!!rows.length});
+  }
+  if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
   const target=clean(req.body&&req.body.user_id,36);
   if(!/^[0-9a-f-]{36}$/i.test(target)||target===user.id)return send(res,400,{error:"Invalid profile."});
@@ -539,6 +567,7 @@ async function handler(req,res,action) {
     if(action==="react")return await react(req,res);
     if(action==="comments")return await comment(req,res);
     if(action==="follow")return await follow(req,res);
+    if(action==="connections")return await connections(req,res);
     if(action==="report")return await report(req,res);
     if(action==="block")return await block(req,res);
     if(action==="friends")return await friends(req,res);
