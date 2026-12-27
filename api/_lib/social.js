@@ -241,7 +241,8 @@ async function react(req,res) {
   if(posts[0].user_id!==user.id){
     const labels={like:"liked",love:"loved",celebrate:"celebrated",support:"supported"};
     await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-      values(${posts[0].user_id}::uuid,${user.id}::uuid,'reaction',${postId}::uuid,${clean(user.name,80)+" "+labels[kind]+" your post."})`;
+       select ${posts[0].user_id}::uuid,${user.id}::uuid,'reaction',${postId}::uuid,${clean(user.name,80)+" "+labels[kind]+" your post."}
+       where coalesce((select reactions from public.social_notification_preferences where user_id=${posts[0].user_id}::uuid),true)`;
   }
   return send(res,200,{reacted:true,reaction:kind});
 }
@@ -280,7 +281,8 @@ async function comment(req,res) {
   if(!rows.length)return send(res,404,{error:"Post not found or unavailable."});
   const owner=await db`select user_id from public.social_posts where id=${postId}::uuid`;
   if(owner.length&&owner[0].user_id!==user.id)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-    values(${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."})`;
+     select ${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."}
+     where coalesce((select comments from public.social_notification_preferences where user_id=${owner[0].user_id}::uuid),true)`;
   return send(res,201,{comment:rows[0]});
 }
 async function follow(req,res) {
@@ -354,7 +356,8 @@ async function friends(req,res) {
       WHERE public.social_friend_requests.status IN ('declined','cancelled') RETURNING id`;
     if(!rows.length)return send(res,409,{error:"A request is already pending."});
     await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-      VALUES(${target}::uuid,${user.id}::uuid,'friend_request',${rows[0].id}::uuid,${clean(user.name,80)+" sent you a friend request."})`;
+       SELECT ${target}::uuid,${user.id}::uuid,'friend_request',${rows[0].id}::uuid,${clean(user.name,80)+" sent you a friend request."}
+       WHERE coalesce((select friend_requests from public.social_notification_preferences where user_id=${target}::uuid),true)`;
     return send(res,201,{sent:true,request_id:rows[0].id});
   }
   if(["accept","decline"].includes(action)){
@@ -363,7 +366,8 @@ async function friends(req,res) {
     const rows=await db`UPDATE public.social_friend_requests SET status=${status},updated_at=now() WHERE id=${requestId}::uuid AND recipient_id=${user.id}::uuid AND status='pending' RETURNING requester_id`;
     if(!rows.length)return send(res,404,{error:"Pending request not found."});
     if(action==="accept")await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-      VALUES(${rows[0].requester_id}::uuid,${user.id}::uuid,'friend_accepted',${requestId}::uuid,${clean(user.name,80)+" accepted your friend request."})`;
+       SELECT ${rows[0].requester_id}::uuid,${user.id}::uuid,'friend_accepted',${requestId}::uuid,${clean(user.name,80)+" accepted your friend request."}
+       WHERE coalesce((select friend_requests from public.social_notification_preferences where user_id=${rows[0].requester_id}::uuid),true)`;
     return send(res,200,{[action]:true});
   }
   return send(res,400,{error:"Unknown action."});
@@ -385,6 +389,26 @@ async function discover(req,res){
     ORDER BY sp.username ASC LIMIT 25`;
   const members=await Promise.all(rows.map(async row=>({user_id:row.user_id,name:row.name,username:row.username,bio:row.bio||"",avatar_url:await signedMediaUrl(row.avatar_object_key),already_friends:row.already_friends,request_pending:row.request_pending,incoming_request:row.incoming_request})));
   return send(res,200,{members});
+}
+async function notificationPreferences(req,res){
+  const user=await requireUser(req,res);if(!user)return;
+  const db=sql();
+  if(req.method==="GET"){
+    const rows=await db`insert into public.social_notification_preferences(user_id) values(${user.id}::uuid)
+      on conflict(user_id) do update set user_id=excluded.user_id
+      returning friend_requests,comments,reactions,messages`;
+    return send(res,200,{preferences:rows[0]});
+  }
+  if(req.method==="PATCH"){
+    const body=req.body||{},keys=["friend_requests","comments","reactions","messages"];
+    if(keys.some(key=>typeof body[key]!=="boolean"))return send(res,400,{error:"Choose on or off for each notification category."});
+    const rows=await db`insert into public.social_notification_preferences(user_id,friend_requests,comments,reactions,messages,updated_at)
+      values(${user.id}::uuid,${body.friend_requests},${body.comments},${body.reactions},${body.messages},now())
+      on conflict(user_id) do update set friend_requests=excluded.friend_requests,comments=excluded.comments,reactions=excluded.reactions,messages=excluded.messages,updated_at=now()
+      returning friend_requests,comments,reactions,messages`;
+    return send(res,200,{saved:true,preferences:rows[0]});
+  }
+  res.setHeader("Allow","GET, PATCH");return send(res,405,{error:"Method not allowed."});
 }
 async function notifications(req,res){
   const user=await requireUser(req,res);if(!user)return;
@@ -446,7 +470,9 @@ async function messages(req,res){
     }
     const inserted=await db`INSERT INTO public.social_messages(conversation_id,sender_id,body) VALUES(${cid}::uuid,${user.id}::uuid,${body}) RETURNING id,body,created_at`;
     await db`UPDATE public.social_conversations SET updated_at=now() WHERE id=${cid}::uuid`;
-    await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) VALUES(${recipient}::uuid,${user.id}::uuid,'message',${cid}::uuid,${clean(user.name,80)+" sent you a message."})`;
+    await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+       SELECT ${recipient}::uuid,${user.id}::uuid,'message',${cid}::uuid,${clean(user.name,80)+" sent you a message."}
+       WHERE coalesce((select messages from public.social_notification_preferences where user_id=${recipient}::uuid),true)`;
     return send(res,201,{conversation_id:cid,message:inserted[0]});
   }
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
@@ -478,7 +504,7 @@ async function handler(req,res,action) {
     if(action==="block")return await block(req,res);
     if(action==="friends")return await friends(req,res);
     if(action==="discover")return await discover(req,res);
-    if(action==="notifications")return await notifications(req,res);
+    if(action==="notification-preferences")return await notificationPreferences(req,res);\n    if(action==="notifications")return await notifications(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT Social route not found."});
   } catch(error) {
