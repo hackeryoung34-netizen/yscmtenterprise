@@ -51,7 +51,7 @@ export const auth = betterAuth({
           try {
             const rawIp = String(session.ipAddress || "");
             let maskedIp = null;
-            if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\\.\\d{1,3}$/, ".xxx");
+            if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\.\d{1,3}$/, ".xxx");
             else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
             await pool.query(
               `insert into public.social_security_events(user_id,session_id,event_type,ip_address,user_agent)
