@@ -504,7 +504,8 @@ async function handler(req,res,action) {
     if(action==="block")return await block(req,res);
     if(action==="friends")return await friends(req,res);
     if(action==="discover")return await discover(req,res);
-    if(action==="notification-preferences")return await notificationPreferences(req,res);\n    if(action==="notifications")return await notifications(req,res);
+    if(action==="notification-preferences")return await notificationPreferences(req,res);
+    if(action==="notifications")return await notifications(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT Social route not found."});
   } catch(error) {
