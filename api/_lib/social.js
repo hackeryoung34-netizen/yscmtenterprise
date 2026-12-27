@@ -1,7 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
 let sqlClient;
 function sql() {
-  const url=process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL||"";
+  const url=process.env.STUDENT_DATABASE_URL||"";
   if(!url) throw new Error("Social database is not configured.");
   if(!sqlClient) sqlClient=neon(url);
   return sqlClient;
