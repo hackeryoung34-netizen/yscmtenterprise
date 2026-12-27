@@ -65,6 +65,10 @@
       "destination": "/api/revenue?route=social&action=follow"
     },
     {
+      "source": "/api/social/connections",
+      "destination": "/api/revenue?route=social&action=connections"
+    },
+    {
       "source": "/api/social/report",
       "destination": "/api/revenue?route=social&action=report"
     },
