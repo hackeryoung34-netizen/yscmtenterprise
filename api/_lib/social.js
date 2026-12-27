@@ -307,11 +307,15 @@ async function report(req,res) {
   return send(res,201,{reported:true});
 }
 async function block(req,res) {
-  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
+  const db=sql();
+  if(req.method==="GET"){
+    const rows=await db`select b.blocked_id as user_id,u.name,sp.username,b.created_at from public.social_blocks b join social_auth."user" u on u.id=b.blocked_id left join public.social_profiles sp on sp.user_id=u.id where b.blocker_id=${user.id}::uuid order by b.created_at desc limit 200`;
+    return send(res,200,{blocked_users:rows});
+  }
+  if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
   const target=clean(req.body&&req.body.user_id,36);
   if(!/^[0-9a-f-]{36}$/i.test(target)||target===user.id)return send(res,400,{error:"Invalid profile."});
-  const db=sql();
   const deleted=await db`delete from public.social_blocks where blocker_id=${user.id}::uuid and blocked_id=${target}::uuid returning blocker_id`;
   if(!deleted.length)await db`insert into public.social_blocks(blocker_id,blocked_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing`;
   return send(res,200,{blocked:!deleted.length});
