@@ -640,6 +640,8 @@ module.exports=async function handler(req,res){
     if(route==="student-assessments")return await studentLearning.studentAssessments(req,res);
     if(route==="student-quiz-submit")return await studentLearning.submitQuiz(req,res);
     if(route==="student-assignment-submit")return await studentLearning.submitAssignment(req,res);
+    if(route==="student-assignment-files")return await (req.method==="POST"?studentAssignmentFiles.upload(req,res):studentAssignmentFiles.studentFiles(req,res));
+    if(route==="admin-assignment-file")return await studentAssignmentFiles.adminDownload(req,res,{centralAdminAuth,getRevenueSql});
     if(route==="certificate-verify")return await studentLearning.verifyCertificate(req,res);
     if(route==="academy-courses")return await academyCourses(req,res);
     if(route==="admin-students")return await studentManagement.handler(req,res,{centralAdminAuth,getRevenueSql});
