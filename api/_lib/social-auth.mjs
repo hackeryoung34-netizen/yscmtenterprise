@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
-import { createAuthMiddleware, APIError } from "better-auth/api";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import pg from "pg";
 import nodemailer from "nodemailer";
 
@@ -49,7 +49,7 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       const path = ctx.path;
       const returned = ctx.context && ctx.context.returned;
-      const failed = returned instanceof APIError ||
+      const failed = isAPIError(returned) ||
         Number(returned && returned.status) >= 400 ||
         Number(returned && returned.statusCode) >= 400 ||
         Number(returned && returned.body && returned.body.status) >= 400;
@@ -89,7 +89,8 @@ export const auth = betterAuth({
       const eventType = eventTypes[path];
       if (!eventType) return;
       try {
-        const session = ctx.context && ctx.context.session;
+        const context = ctx.context || {};
+        const session = context.session || context.newSession;
         const userId = session && session.user && session.user.id;
         if (!userId) return;
         await pool.query(
