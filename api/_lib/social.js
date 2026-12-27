@@ -53,6 +53,15 @@ async function signedMediaUrl(key){
 async function checkUploadedObject(key,type,size){
   const head=await mediaStore().send(new HeadObjectCommand({Bucket:mediaBucket(),Key:key}));
   if(head.ContentType!==type||Number(head.ContentLength)!==Number(size))throw new Error("Uploaded file details could not be verified.");
+  const object=await mediaStore().send(new GetObjectCommand({Bucket:mediaBucket(),Key:key,Range:"bytes=0-15"}));
+  const bytes=Buffer.from(await object.Body.transformToByteArray());
+  const valid=type==="image/jpeg"?bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255
+    :type==="image/png"?bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    :type==="image/webp"?bytes.length>=12&&bytes.subarray(0,4).toString("ascii")==="RIFF"&&bytes.subarray(8,12).toString("ascii")==="WEBP"
+    :type==="video/mp4"?bytes.length>=8&&bytes.subarray(4,8).toString("ascii")==="ftyp"
+    :type==="video/webm"?bytes.length>=4&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))
+    :false;
+  if(!valid)throw new Error("The uploaded file content does not match its selected media type.");
   return head;
 }
 async function mediaPresign(req,res){
