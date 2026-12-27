@@ -29,6 +29,14 @@
       "destination": "/api/revenue?route=social&action=auth&social_path=$1"
     },
     {
+      "source": "/api/social/media/presign",
+      "destination": "/api/revenue?route=social&action=media-presign"
+    },
+    {
+      "source": "/api/social/media/profile",
+      "destination": "/api/revenue?route=social&action=media-profile"
+    },
+    {
       "source": "/api/social/feed",
       "destination": "/api/revenue?route=social&action=feed"
     },
