@@ -3,7 +3,7 @@ import pg from "pg";
 import nodemailer from "nodemailer";
 
 const { Pool } = pg;
-const databaseUrl = process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL || "";
+const databaseUrl = process.env.STUDENT_DATABASE_URL || process.env.YSCMT_STUDENT_PORTAL_DATABASE_URL || "";
 const authSecret = process.env.BETTER_AUTH_SECRET || "";
 const baseURL = process.env.BETTER_AUTH_URL || "";
 const smtpUser = process.env.YSCMT_GMAIL_SMTP_USER || "";
