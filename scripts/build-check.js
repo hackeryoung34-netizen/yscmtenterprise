@@ -252,6 +252,8 @@ const socialMediaGuards = [
   ["Social media uploads restrict MIME types and sizes", socialApiSource.includes('["video/mp4"') && socialApiSource.includes("50*1024*1024") && socialApiSource.includes("15*1024*1024")],
   ["Profile images are restricted to the signed-in user's object prefix", socialApiSource.includes('"social/"+user.id+"/"+purpose+"/"')],
   ["Post media is verified against object storage before publishing", socialApiSource.includes("checkUploadedObject(key,type,size)") && socialApiSource.includes("social_post_media")],
+  ["Uploaded images and videos are checked by file signature", socialApiSource.includes("subarray(4,8).toString(\"ascii\")==\"ftyp\"") && socialApiSource.includes("0x1a,0x45,0xdf,0xa3")],
+  ["Social media schema migrations are versioned", fs.existsSync(path.join(root,"database","social","002_social_media.sql")) && fs.existsSync(path.join(root,"database","social","003_media_only_posts.sql"))],
   ["Social feed signs private media URLs before returning posts", socialApiSource.includes("author_avatar_url:await signedMediaUrl") && socialApiSource.includes("url:await signedMediaUrl(item.object_key)")],
   ["Social client uploads media directly to private object storage", socialPageSource.includes("/api/social/media/presign") && socialPageSource.includes('method:"PUT"') && socialPageSource.includes("/api/social/media/profile")]
 ];
