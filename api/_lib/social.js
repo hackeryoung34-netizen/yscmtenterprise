@@ -330,7 +330,14 @@ async function follow(req,res) {
   const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${target}::uuid) or (blocker_id=${target}::uuid and blocked_id=${user.id}::uuid) limit 1`;
   if(blocked.length)return send(res,403,{error:"You cannot follow this profile."});
   const deleted=await db`delete from public.social_follows where follower_id=${user.id}::uuid and followed_id=${target}::uuid returning follower_id`;
-  if(!deleted.length)await db`insert into public.social_follows(follower_id,followed_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing`;
+  if(!deleted.length){
+    const inserted=await db`insert into public.social_follows(follower_id,followed_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing returning follower_id`;
+    if(inserted.length){
+      await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+        select ${target}::uuid,${user.id}::uuid,'follow',${user.id}::uuid,${clean(user.name,80)} || ' started following you.'
+        where coalesce((select friend_requests from public.social_notification_preferences where user_id=${target}::uuid),true)`;
+    }
+  }
   return send(res,200,{following:!deleted.length});
 }
 async function report(req,res) {
