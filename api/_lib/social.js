@@ -417,6 +417,15 @@ async function sessions(req,res){
   }
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
 }
+async function securityEvents(req,res){
+  const user=await requireUser(req,res);if(!user)return;
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  const rows=await sql()`select event_type,ip_address,user_agent,created_at
+    from public.social_security_events
+    where user_id=${user.id}::uuid
+    order by created_at desc limit 30`;
+  return send(res,200,{events:rows});
+}
 async function notificationPreferences(req,res){
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
@@ -533,6 +542,7 @@ async function handler(req,res,action) {
     if(action==="discover")return await discover(req,res);
     if(action==="notification-preferences")return await notificationPreferences(req,res);
     if(action==="sessions")return await sessions(req,res);
+    if(action==="security-events")return await securityEvents(req,res);
     if(action==="notifications")return await notifications(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT Social route not found."});
