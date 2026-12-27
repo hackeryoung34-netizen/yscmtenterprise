@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const roots = ["api", "scripts"];
-const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice", "portal", "certificate-verify"];
+const htmlRoots = ["index.html", "admin", "business-directory", "jobs", "revenue-admin", "services", "marketplace", "advertising", "affiliates", "communications", "events", "templates", "invoice", "portal", "certificate-verify", "social"];
 const files = [];
 
 function walk(dir) {
@@ -241,6 +241,26 @@ for (const [label, ok] of retentionGuards) {
     process.stderr.write("Missing customer retention safety check: " + label + "\\n");
   }
 }
+const socialApiPath = path.join(root, "api", "_lib", "social.js");
+const socialApiSource = fs.existsSync(socialApiPath) ? fs.readFileSync(socialApiPath, "utf8") : "";
+const socialPagePath = path.join(root, "social", "index.html");
+const socialPageSource = fs.existsSync(socialPagePath) ? fs.readFileSync(socialPagePath, "utf8") : "";
+const socialMediaGuards = [
+  ["Social media uploads require a verified session", socialApiSource.includes('const user=await requireUser(req,res);if(!user)return;') && socialApiSource.includes("async function mediaPresign")],
+  ["Social media uploads use short-lived signed PUT URLs", socialApiSource.includes("getSignedUrl(mediaStore(),command,{expiresIn:300})")],
+  ["Social media uploads restrict MIME types and sizes", socialApiSource.includes('["video/mp4"') && socialApiSource.includes("50*1024*1024") && socialApiSource.includes("15*1024*1024")],
+  ["Profile images are restricted to the signed-in user's object prefix", socialApiSource.includes('"social/"+user.id+"/"+purpose+"/"')],
+  ["Post media is verified against object storage before publishing", socialApiSource.includes("checkUploadedObject(key,type,size)") && socialApiSource.includes("social_post_media")],
+  ["Social feed signs private media URLs before returning posts", socialApiSource.includes("author_avatar_url:await signedMediaUrl") && socialApiSource.includes("url:await signedMediaUrl(item.object_key)")],
+  ["Social client uploads media directly to private object storage", socialPageSource.includes("/api/social/media/presign") && socialPageSource.includes('method:"PUT"') && socialPageSource.includes("/api/social/media/profile")]
+];
+for (const [label, ok] of socialMediaGuards) {
+  if (!ok) {
+    failed = true;
+    process.stderr.write("Missing YSCMT Social media safety check: " + label + "\\n");
+  }
+}
+
 const apiFunctionFiles = files.filter((file) => {
   const relative = path.relative(root, file).split(path.sep);
   return relative[0] === "api" && !relative.some((part) => part.startsWith("_"));
