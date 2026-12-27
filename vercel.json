@@ -245,6 +245,10 @@
       "destination": "/api/revenue?route=social&action=friends"
     },
     {
+      "source": "/api/social/notification-preferences",
+      "destination": "/api/revenue?route=social&action=notification-preferences"
+    },
+    {
       "source": "/api/social/notifications",
       "destination": "/api/revenue?route=social&action=notifications"
     },
