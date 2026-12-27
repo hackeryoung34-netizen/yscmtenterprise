@@ -44,6 +44,27 @@ export const auth = betterAuth({
   trustedOrigins: ["https://www.yscmtenterprise.ng","https://yscmtenterprise.ng"],
   advanced: { database: { generateId: "uuid" }, useSecureCookies: true, cookiePrefix: "yscmt_social" },
   session: { expiresIn: 60*60*24*30, updateAge: 60*60*24 },
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session) => {
+          try {
+            const rawIp = String(session.ipAddress || "");
+            let maskedIp = null;
+            if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\\.\\d{1,3}$/, ".xxx");
+            else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
+            await pool.query(
+              `insert into public.social_security_events(user_id,session_id,event_type,ip_address,user_agent)
+               values($1,$2,'sign_in',$3,$4) on conflict do nothing`,
+              [session.userId, String(session.id), maskedIp, String(session.userAgent || "").slice(0, 500) || null]
+            );
+          } catch (error) {
+            console.error("[YSCMT Social security audit]", error && error.message ? error.message : "Audit event could not be saved");
+          }
+        }
+      }
+    }
+  },
   emailAndPassword: {
     enabled: true, requireEmailVerification: true, autoSignIn: false,
     minPasswordLength: 12, maxPasswordLength: 100,
