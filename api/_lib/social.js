@@ -734,7 +734,7 @@ async function creatorMonetizationAdmin(req,res) {
     }
     if(action==="record_revenue"){
       const source=clean(body.source,20),reference=clean(body.source_reference,120),currency=clean(body.currency||"NGN",3).toUpperCase(),gross=Number(body.gross_amount_minor);
-      if(!["advertising","sponsorship","other"].includes(source)||!reference||!/^[A-Z]{3}$/.test(currency)||!Number.isSafeInteger(gross)||gross<1)return send(res,400,{error:"Provide a valid revenue source, unique reference, currency and positive amount in minor units."});
+      if(!["advertising","sponsorship","other"].includes(source)||!reference||currency!=="NGN"||!Number.isSafeInteger(gross)||gross<1)return send(res,400,{error:"Provide a valid revenue source, unique reference and positive NGN amount in minor units."});
       const approved=await db`select 1 from public.social_creator_applications where user_id=${creatorId}::uuid and status='approved' limit 1`;
       if(!approved.length)return send(res,403,{error:"Only approved creators can receive monetization revenue."});
       const share=Math.floor(gross*0.5);
