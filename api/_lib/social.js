@@ -725,7 +725,8 @@ async function handler(req,res,action) {
     if(action==="notification-preferences")return await notificationPreferences(req,res);
     if(action==="sessions")return await sessions(req,res);
     if(action==="security-events")return await securityEvents(req,res);
-    if(action==="notifications")return await notifications(req,res);\n    if(action==="creator-monetization")return await creatorMonetization(req,res);
+    if(action==="notifications")return await notifications(req,res);
+    if(action==="creator-monetization")return await creatorMonetization(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
