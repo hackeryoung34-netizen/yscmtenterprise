@@ -715,7 +715,10 @@ async function creatorMonetizationAdmin(req,res) {
     const rows=await db`select a.user_id,u.name,u.email,a.follower_count_at_application,a.status,a.revenue_share_percent,a.applied_at,a.reviewed_at,a.review_note,
       (select count(*)::bigint from public.social_follows f join social_auth."user" fu on fu.id=f.follower_id where f.followed_id=a.user_id and fu."emailVerified"=true) as current_verified_followers
       from public.social_creator_applications a join social_auth."user" u on u.id=a.user_id order by a.applied_at desc limit 100`;
-    return send(res,200,{applications:rows});
+    const revenue=await db`select r.id,r.creator_id,u.name as creator_name,u.email as creator_email,r.source,r.source_reference,r.gross_amount_minor,r.creator_share_minor,r.currency,r.status,r.created_at
+      from public.social_creator_revenue r join social_auth."user" u on u.id=r.creator_id
+      order by r.created_at desc limit 100`;
+    return send(res,200,{applications:rows,revenue});
   }
   if(req.method==="POST"){
     const body=req.body||{},action=clean(body.action,24),creatorId=clean(body.creator_id,64);
