@@ -669,6 +669,39 @@ async function authHandler(req,res) {
   req.url="/api/social/auth"+(path?"/"+path:"")+(params.size?"?"+params.toString():"");
   return toNodeHandler(auth)(req,res);
 }
+async function creatorMonetization(req,res) {
+  const user=await requireUser(req,res);if(!user)return;
+  const db=sql();
+  if(req.method==="GET"){
+    const rows=await db`select
+      (select count(*)::bigint from public.social_follows f join social_auth."user" u on u.id=f.follower_id where f.followed_id=${user.id}::uuid and u."emailVerified"=true) as followers,
+      a.status,a.revenue_share_percent,a.applied_at,a.review_note
+      from (select 1) seed left join public.social_creator_applications a on a.user_id=${user.id}::uuid`;
+    const revenue=await db`select coalesce(sum(creator_share_minor) filter(where status='confirmed'),0)::bigint as earned_minor,
+      coalesce(sum(creator_share_minor) filter(where status='reversed'),0)::bigint as reversed_minor,
+      coalesce((select sum(amount_minor) from public.social_creator_payouts p where p.creator_id=${user.id}::uuid and p.status in ('requested','approved','paid')),0)::bigint as committed_payout_minor
+      from public.social_creator_revenue where creator_id=${user.id}::uuid`;
+    const followerCount=Number(rows[0].followers||0);
+    const earned=Math.max(0,Number(revenue[0].earned_minor||0)-Number(revenue[0].reversed_minor||0));
+    const committed=Number(revenue[0].committed_payout_minor||0);
+    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},payouts_enabled:false});
+  }
+  if(req.method==="POST"){
+    const followers=await db`select count(*)::bigint as total from public.social_follows f join social_auth."user" u on u.id=f.follower_id where f.followed_id=${user.id}::uuid and u."emailVerified"=true`;
+    const count=Number(followers[0].total||0);
+    if(count<100000)return send(res,403,{error:"You need at least 100,000 verified followers to apply.",followers:count,threshold:100000});
+    const inserted=await db`insert into public.social_creator_applications(user_id,follower_count_at_application,status,revenue_share_percent)
+      values(${user.id}::uuid,${count},'pending',50.00)
+      on conflict(user_id) do update set follower_count_at_application=excluded.follower_count_at_application,status='pending',applied_at=now(),reviewed_at=null,review_note=null
+      where public.social_creator_applications.status='rejected'
+      returning status,follower_count_at_application,revenue_share_percent,applied_at`;
+    if(inserted.length)return send(res,201,{submitted:true,application:inserted[0]});
+    const existing=await db`select status,follower_count_at_application,revenue_share_percent,applied_at from public.social_creator_applications where user_id=${user.id}::uuid`;
+    return send(res,200,{submitted:false,application:existing[0]||null});
+  }
+  res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
+}
+
 async function handler(req,res,action) {
   try {
     if(action==="auth")return await authHandler(req,res);
@@ -692,7 +725,7 @@ async function handler(req,res,action) {
     if(action==="notification-preferences")return await notificationPreferences(req,res);
     if(action==="sessions")return await sessions(req,res);
     if(action==="security-events")return await securityEvents(req,res);
-    if(action==="notifications")return await notifications(req,res);
+    if(action==="notifications")return await notifications(req,res);\n    if(action==="creator-monetization")return await creatorMonetization(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
