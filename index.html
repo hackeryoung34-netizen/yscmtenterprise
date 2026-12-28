@@ -135,6 +135,14 @@ a{text-decoration:none;color:inherit}
 .search input{width:155px;padding:8px;border:0;border-radius:3px}
 .search button{background:var(--blue);border:0;padding:8px 12px;font-weight:bold;cursor:pointer}
 
+/* SITE-WIDE SEASONAL NOTICE STRIP */
+.yscmt-seasonal-notice{background:linear-gradient(90deg,#fff8e7,#fffdf7);border-bottom:1px solid #ecd69e;color:#17314a}
+.yscmt-seasonal-notice .container{min-height:48px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;padding:8px 0}
+.yscmt-seasonal-notice strong{color:#8a5a08;font-size:12px;letter-spacing:.5px}
+.yscmt-seasonal-notice span{font-size:12px;color:#40566a}
+.yscmt-seasonal-notice a{font-size:12px;font-weight:800;color:#087eaa;text-decoration:underline;white-space:nowrap}
+@media(max-width:650px){.yscmt-seasonal-notice .container{flex-wrap:wrap;gap:4px 9px;padding:9px 0}.yscmt-seasonal-notice span{flex-basis:100%;order:2}.yscmt-seasonal-notice a{order:3}}
+
 /* HERO SLIDER */
 .hero{background:var(--navy);color:white}
 .slides{position:relative;min-height:420px;overflow:hidden}
@@ -960,6 +968,14 @@ html.yscmt-chat-fullscreen #yscmt-chat-launch {
   </form>
  </div>
 </nav>
+
+<div class="yscmt-seasonal-notice" role="region" aria-label="YSCMT New Year announcement">
+ <div class="container">
+  <strong>✦ YSCMT NEW YEAR MESSAGE</strong>
+  <span>Wishing you a joyful, successful and innovative 2027.</span>
+  <a href="#announcements">Read announcement ↓</a>
+ </div>
+</div>
 
 <main id="home">
 
