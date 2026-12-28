@@ -283,6 +283,10 @@
     {
       "source": "/api/social/creator-monetization",
       "destination": "/api/revenue?route=social&action=creator-monetization"
+    },
+    {
+      "source": "/api/social/creator-monetization-admin",
+      "destination": "/api/revenue?route=social&action=creator-monetization-admin"
     }
   ],
   "crons": [
