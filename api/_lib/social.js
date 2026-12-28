@@ -1,6 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { randomUUID } = require("node:crypto");
-const { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, PutBucketCorsCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, PutBucketCorsCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 let sqlClient;
 function sql() {
@@ -77,7 +77,7 @@ async function mediaPresign(req,res){
   if(!rule||!Number.isSafeInteger(size)||size<1||size>rule.max)return send(res,400,{error:"Unsupported file type or file is too large."});
   if(["avatar","cover"].includes(purpose)&&rule.kind!=="image")return send(res,415,{error:"Profile and cover photos must be images."});
   if(["avatar","cover"].includes(purpose)&&size>MAX_PROFILE_IMAGE_BYTES)return send(res,400,{error:"Profile and cover photos are limited to 15 MB."});
-  if(!["avatar","cover","post"].includes(purpose))return send(res,400,{error:"Invalid upload purpose."});
+  if(!["avatar","cover","post","story"].includes(purpose))return send(res,400,{error:"Invalid upload purpose."});
   try{
     await ensureMediaCors();
     const key="social/"+user.id+"/"+purpose+"/"+randomUUID()+"."+rule.ext;
@@ -552,6 +552,87 @@ async function messages(req,res){
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
 }
 
+
+async function stories(req,res) {
+  const db=sql();
+  if(req.method==="GET"){
+    const session=await sessionFor(req);
+    const viewer=session&&session.user&&session.user.emailVerified===true?session.user:null;
+    const viewerId=viewer?viewer.id:"00000000-0000-0000-0000-000000000000";
+    const rows=await db`select s.id,s.user_id,s.object_key,s.media_type,s.content_type,s.caption,s.visibility,s.created_at,s.expires_at,
+      u.name as author_name,sp.username,sp.avatar_object_key,
+      (select count(*)::int from public.social_story_views v where v.story_id=s.id) as view_count,
+      exists(select 1 from public.social_story_views v where v.story_id=s.id and v.viewer_id=${viewerId}::uuid) as viewed_by_me
+      from public.social_stories s
+      join social_auth."user" u on u.id=s.user_id
+      join public.social_profiles sp on sp.user_id=s.user_id
+      where s.expires_at>now()
+        and (s.user_id=${viewerId}::uuid or s.visibility='public' or
+          (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${viewerId}::uuid and f.followed_id=s.user_id)))
+        and not exists(select 1 from public.social_blocks b where
+          (b.blocker_id=s.user_id and b.blocked_id=${viewerId}::uuid) or
+          (b.blocker_id=${viewerId}::uuid and b.blocked_id=s.user_id))
+      order by s.created_at desc limit 80`;
+    const items=await Promise.all(rows.map(async r=>({
+      id:r.id,user_id:r.user_id,author_name:r.author_name,username:r.username,
+      avatar_url:await signedMediaUrl(r.avatar_object_key),media_type:r.media_type,
+      content_type:r.content_type,url:await signedMediaUrl(r.object_key),caption:r.caption,
+      visibility:r.visibility,created_at:r.created_at,expires_at:r.expires_at,
+      view_count:r.view_count,viewed_by_me:r.viewed_by_me,is_mine:!!viewer&&r.user_id===viewer.id
+    })));
+    return send(res,200,{stories:items});
+  }
+  if(req.method==="POST"){
+    const user=await requireUser(req,res);if(!user)return;
+    const key=clean(req.body&&req.body.object_key,240);
+    const type=clean(req.body&&req.body.content_type,80).toLowerCase();
+    const size=Number(req.body&&req.body.file_size_bytes);
+    const caption=clean(req.body&&req.body.caption,280);
+    const visibility=req.body&&req.body.visibility==="followers"?"followers":"public";
+    const rule=MEDIA_TYPES.get(type);
+    if(!rule||!key.startsWith("social/"+user.id+"/story/")||!Number.isSafeInteger(size)||size<1||size>MAX_POST_MEDIA_BYTES)
+      return send(res,400,{error:"Invalid story upload."});
+    try{
+      await checkUploadedObject(key,type,size);
+      await ensureProfile(user);
+      const rows=await db`insert into public.social_stories(user_id,object_key,media_type,content_type,file_size_bytes,caption,visibility)
+        values(${user.id}::uuid,${key},${rule.kind},${type},${size},${caption},${visibility})
+        returning id,created_at,expires_at`;
+      return send(res,201,{story:rows[0]});
+    }catch(error){
+      console.error("[YSCMT story publish]",error.message);
+      return send(res,400,{error:error.message||"Could not publish this story."});
+    }
+  }
+  if(req.method==="DELETE"){
+    const user=await requireUser(req,res);if(!user)return;
+    const id=clean(req.query&&req.query.id,36);
+    if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});
+    const rows=await db`delete from public.social_stories where id=${id}::uuid and user_id=${user.id}::uuid returning object_key`;
+    if(!rows.length)return send(res,404,{error:"Story not found or you do not own it."});
+    try{await mediaStore().send(new DeleteObjectCommand({Bucket:mediaBucket(),Key:rows[0].object_key}));}
+    catch(error){console.error("[YSCMT story delete storage]",error.message);}
+    return send(res,200,{deleted:true});
+  }
+  res.setHeader("Allow","GET, POST, DELETE");return send(res,405,{error:"Method not allowed."});
+}
+async function storyView(req,res){
+  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  const user=await requireUser(req,res);if(!user)return;
+  const id=clean(req.body&&req.body.story_id,36);
+  if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});
+  const db=sql();
+  const rows=await db`select s.id,s.user_id from public.social_stories s
+    where s.id=${id}::uuid and s.expires_at>now()
+      and (s.user_id=${user.id}::uuid or s.visibility='public' or
+        (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=s.user_id)))
+      and not exists(select 1 from public.social_blocks b where
+        (b.blocker_id=s.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=s.user_id))`;
+  if(!rows.length)return send(res,404,{error:"Story not found."});
+  if(rows[0].user_id!==user.id)await db`insert into public.social_story_views(story_id,viewer_id) values(${id}::uuid,${user.id}::uuid) on conflict(story_id,viewer_id) do nothing`;
+  const counts=await db`select count(*)::int as view_count from public.social_story_views where story_id=${id}::uuid`;
+  return send(res,200,{viewed:true,view_count:counts[0].view_count});
+}
 async function authHandler(req,res) {
   const [{auth},{toNodeHandler}]=await Promise.all([import("./social-auth.mjs"),import("better-auth/node")]);
   const original=req.url||"/api/social/auth";
@@ -568,6 +649,8 @@ async function handler(req,res,action) {
     if(action==="feed")return await feed(req,res);
     if(action==="media-presign")return await mediaPresign(req,res);
     if(action==="media-profile")return await mediaProfile(req,res);
+    if(action==="stories")return await stories(req,res);
+    if(action==="story-view")return await storyView(req,res);
     if(action==="me")return await me(req,res);
     if(action==="profile")return await profile(req,res);
     if(action==="posts")return await createPost(req,res);
