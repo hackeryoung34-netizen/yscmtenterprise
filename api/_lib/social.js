@@ -616,6 +616,32 @@ async function stories(req,res) {
   }
   res.setHeader("Allow","GET, POST, DELETE");return send(res,405,{error:"Method not allowed."});
 }
+async function cleanupExpiredStories(req,res){
+  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  const secret=process.env.CRON_SECRET;
+  const authorization=String(req.headers.authorization||"");
+  if(!secret||authorization!=="Bearer "+secret)return send(res,401,{error:"Unauthorized."});
+  const db=sql();
+  const expired=await db`select id,object_key from public.social_stories
+    where expires_at<=now()
+    order by expires_at asc
+    limit 100`;
+  let deleted=0,failed=0;
+  for(const item of expired){
+    if(!/^social\/[0-9a-f-]{36}\/story\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|mov|webm)$/i.test(item.object_key)){
+      failed++;continue;
+    }
+    try{
+      await mediaStore().send(new DeleteObjectCommand({Bucket:mediaBucket(),Key:item.object_key}));
+      await db`delete from public.social_stories where id=${item.id}::uuid and expires_at<=now()`;
+      deleted++;
+    }catch(error){
+      failed++;
+      console.error("[YSCMT expired story cleanup]",item.id,error.message);
+    }
+  }
+  return send(res,200,{ok:true,checked:expired.length,deleted,failed,remaining_batch:expired.length===100});
+}
 async function storyView(req,res){
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
@@ -651,6 +677,7 @@ async function handler(req,res,action) {
     if(action==="media-profile")return await mediaProfile(req,res);
     if(action==="stories")return await stories(req,res);
     if(action==="story-view")return await storyView(req,res);
+    if(action==="story-cleanup")return await cleanupExpiredStories(req,res);
     if(action==="me")return await me(req,res);
     if(action==="profile")return await profile(req,res);
     if(action==="posts")return await createPost(req,res);
