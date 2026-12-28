@@ -239,7 +239,7 @@ async function uploadSocialFile(file,purpose,onProgress){const data=await api("/
 async function saveProfilePhoto(inputId,purpose){const file=$(inputId).files?.[0];if(!file)return;try{msg("profileStatus","Uploading "+(purpose==="avatar"?"profile":"cover")+" photo…");const item=await uploadSocialFile(file,purpose);await api("/api/social/media/profile",{method:"POST",body:JSON.stringify({purpose,...item})});$(inputId).value="";await loadProfile();msg("profileStatus","Photo updated successfully.");}catch(e){msg("profileStatus",e.message,true)}}
 $("avatarFile").onchange=()=>saveProfilePhoto("avatarFile","avatar");$("coverFile").onchange=()=>saveProfilePhoto("coverFile","cover");
 $("publish").onclick=async()=>{const button=$("publish");button.disabled=true;try{const files=Array.from($("postMedia").files||[]);if(files.length>4)throw Error("Choose no more than four files.");for(const file of files)if(file.size<1||file.size>MAX_POST_MEDIA_BYTES)throw Error("Each photo or video must be no larger than 1 GB.");const media=[];for(let i=0;i<files.length;i++){const file=files[i];msg("postStatus","Uploading file "+(i+1)+" of "+files.length+" — 0%");media.push(await uploadSocialFile(file,"post",percent=>msg("postStatus","Uploading file "+(i+1)+" of "+files.length+" — "+percent+"%")));}await api("/api/social/posts",{method:"POST",body:JSON.stringify({body:$("postBody").value,visibility:$("visibility").value,media})});$("postBody").value="";$("postMedia").value="";msg("postStatus","Post published.");await loadFeed()}catch(e){msg("postStatus",e.message,true)}finally{button.disabled=false}};
-let storyItems=[],storyIndex=0;
+let storyItems=[],storyIndex=0,storyTimer=null;
 function renderStories(){
   const tray=$("storyTray");if(!tray)return;
   $("storyCreate").classList.toggle("hidden",!me);
@@ -253,18 +253,23 @@ async function loadStories(){
   catch(e){$("storyTray").innerHTML='<div class="note">'+esc(e.message)+'</div>';}
 }
 function openStory(index){
-  if(index<0||index>=storyItems.length)return;
+  if(storyTimer){clearTimeout(storyTimer);storyTimer=null;}
+  if(index<0||index>=storyItems.length){closeStory();return;}
   storyIndex=index;const item=storyItems[index];
   $("storyViewer").classList.remove("hidden");
   $("storyViewerAuthor").textContent=item.author_name+" · @"+item.username;
   $("storyViewerMedia").innerHTML=item.media_type==="video"?'<video controls autoplay playsinline><source src="'+esc(item.url)+'" type="'+esc(item.content_type)+'"></video>':'<img src="'+esc(item.url)+'" alt="Story by '+esc(item.author_name)+'">';
+  const storyVideo=$("storyViewerMedia").querySelector("video");
+  if(storyVideo)storyVideo.addEventListener("ended",()=>openStory(storyIndex+1),{once:true});
   $("storyViewerCaption").textContent=item.caption||"";
   $("storyViewerViews").textContent=(item.view_count||0)+" views";
   $("deleteStory").classList.toggle("hidden",!item.is_mine);
-  $("storyProgress").style.width="100%";
+  const progress=$("storyProgress");progress.style.transition="none";progress.style.width="0%";
+  requestAnimationFrame(()=>{progress.style.transition=item.media_type==="video"?"none":"width 6000ms linear";progress.style.width=item.media_type==="video"?"100%":"100%";});
+  if(item.media_type!=="video")storyTimer=setTimeout(()=>openStory(storyIndex+1),6000);
   if(me&&!item.is_mine)api("/api/social/stories/view",{method:"POST",body:JSON.stringify({story_id:item.id})}).then(r=>{item.viewed_by_me=true;item.view_count=r.view_count||item.view_count||0;$("storyViewerViews").textContent=item.view_count+" views";renderStories();}).catch(()=>{});
 }
-function closeStory(){const video=$("storyViewerMedia").querySelector("video");if(video)video.pause();$("storyViewer").classList.add("hidden");$("storyViewerMedia").innerHTML="";}
+function closeStory(){if(storyTimer){clearTimeout(storyTimer);storyTimer=null;}const video=$("storyViewerMedia").querySelector("video");if(video)video.pause();$("storyViewer").classList.add("hidden");$("storyViewerMedia").innerHTML="";$("storyProgress").style.transition="none";$("storyProgress").style.width="0%";}
 $("storyTray").addEventListener("click",e=>{const card=e.target.closest("[data-story-index]");if(card)openStory(Number(card.dataset.storyIndex));});
 $("closeStory").onclick=closeStory;$("prevStory").onclick=()=>openStory(storyIndex-1);$("nextStory").onclick=()=>openStory(storyIndex+1);
 $("storyViewer").addEventListener("click",e=>{if(e.target.id==="storyViewer")closeStory();});
