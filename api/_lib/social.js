@@ -5,7 +5,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 let sqlClient;
 function sql() {
   const url=process.env.STUDENT_DATABASE_URL||"";
-  if(!url) throw new Error("Social database is not configured.");
+  if(!url) throw new Error("YSCMT database is not configured.");
   if(!sqlClient) sqlClient=neon(url);
   return sqlClient;
 }
@@ -31,7 +31,7 @@ let mediaCorsReady;
 function mediaStore(){
   if(!mediaClient){
     const e=process.env;
-    for(const key of ["AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_ENDPOINT_URL_S3","AWS_REGION"])if(!e[key])throw new Error("YSCMT Social media storage is not configured.");
+    for(const key of ["AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_ENDPOINT_URL_S3","AWS_REGION"])if(!e[key])throw new Error("YSCMT media storage is not configured.");
     mediaClient=new S3Client({region:e.AWS_REGION,endpoint:e.AWS_ENDPOINT_URL_S3,forcePathStyle:true,credentials:{accessKeyId:e.AWS_ACCESS_KEY_ID,secretAccessKey:e.AWS_SECRET_ACCESS_KEY}});
   }
   return mediaClient;
@@ -84,7 +84,7 @@ async function mediaPresign(req,res){
     const command=new PutObjectCommand({Bucket:mediaBucket(),Key:key,ContentType:type,ContentLength:size});
     const url=await getSignedUrl(mediaStore(),command,{expiresIn:300});
     return send(res,200,{upload_url:url,object_key:key,content_type:type,file_size_bytes:size,headers:{"Content-Type":type},expires_in:300});
-  }catch(error){console.error("[YSCMT Social media presign]",error.message);return send(res,503,{error:"Media upload is temporarily unavailable."});}
+  }catch(error){console.error("[YSCMT media presign]",error.message);return send(res,503,{error:"Media upload is temporarily unavailable."});}
 }
 async function mediaProfile(req,res){
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
@@ -103,7 +103,7 @@ async function mediaProfile(req,res){
     if(purpose==="avatar")await db`update public.social_profiles set avatar_object_key=${key},updated_at=now() where user_id=${user.id}::uuid`;
     else await db`update public.social_profiles set cover_object_key=${key},updated_at=now() where user_id=${user.id}::uuid`;
     return send(res,200,{saved:true,purpose,url:await signedMediaUrl(key)});
-  }catch(error){console.error("[YSCMT Social profile media]",error.message);return send(res,503,{error:"Could not save this profile image. Please try again."});}
+  }catch(error){console.error("[YSCMT profile media]",error.message);return send(res,503,{error:"Could not save this profile image. Please try again."});}
 }
 async function sessionFor(req) {
   const [{auth},{fromNodeHeaders}]=await Promise.all([import("./social-auth.mjs"),import("better-auth/node")]);
@@ -112,7 +112,7 @@ async function sessionFor(req) {
 async function requireUser(req,res) {
   const session=await sessionFor(req);
   if(!session||!session.user){send(res,401,{error:"Sign in to continue."});return null;}
-  if(session.user.emailVerified!==true){send(res,403,{error:"Verify your email address before using YSCMT Social."});return null;}
+  if(session.user.emailVerified!==true){send(res,403,{error:"Verify your email address before using YSCMT."});return null;}
   return session.user;
 }
 async function ensureProfile(user) {
@@ -434,7 +434,7 @@ async function discover(req,res){
 async function sessions(req,res){
   const active=await sessionFor(req);
   if(!active||!active.user){return send(res,401,{error:"Sign in to continue."});}
-  if(active.user.emailVerified!==true)return send(res,403,{error:"Verify your email address before using YSCMT Social."});
+  if(active.user.emailVerified!==true)return send(res,403,{error:"Verify your email address before using YSCMT."});
   const db=sql(),currentId=active.session&&active.session.id;
   if(req.method==="GET"){
     const rows=await db`select id,"createdAt" as created_at,"updatedAt" as updated_at,"expiresAt" as expires_at,"ipAddress" as ip_address,"userAgent" as user_agent from social_auth.session where "userId"=${active.user.id}::uuid order by "createdAt" desc limit 50`;
@@ -584,10 +584,10 @@ async function handler(req,res,action) {
     if(action==="security-events")return await securityEvents(req,res);
     if(action==="notifications")return await notifications(req,res);
     if(action==="messages")return await messages(req,res);
-    return send(res,404,{error:"YSCMT Social route not found."});
+    return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
-    console.error("[YSCMT Social]",error&&error.message?error.message:"Request failed");
-    return send(res,503,{error:"YSCMT Social is temporarily unavailable."});
+    console.error("[YSCMT]",error&&error.message?error.message:"Request failed");
+    return send(res,503,{error:"YSCMT is temporarily unavailable."});
   }
 }
 module.exports={handler};
