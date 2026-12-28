@@ -103,8 +103,9 @@ footer{color:#8a95a6}
 @media(max-width:650px){
  .topin{min-width:0}
  .nav{flex:0 0 auto;gap:7px}
- .nav a:not(.notification-link):not([href="/social/settings.html"]){display:none}
+ .nav a:not(.notification-link):not(.header-auth):not([href="/social/settings.html"]){display:none}
  .nav a{width:38px;height:38px}
+ .nav a.header-auth{width:auto;height:auto;padding:8px 10px;white-space:nowrap;font-size:12px}
 }
 
 
@@ -226,7 +227,8 @@ $("signinTab").onclick=()=>setMode("signin");$("signupTab").onclick=()=>setMode(
 let pendingTwoFactorMethod="totp";$("useBackupCode").onclick=()=>{pendingTwoFactorMethod="backup";$("twoFactorSignInCode").placeholder="Enter one unused recovery code";$("twoFactorSignInCode").maxLength=32};$("verifyTwoFactorSignIn").onclick=async()=>{const b=$("verifyTwoFactorSignIn"),code=$("twoFactorSignInCode").value.trim();if(!code){msg("authStatus","Enter your verification code.",true);return}b.disabled=true;try{const endpoint=pendingTwoFactorMethod==="backup"?"verify-backup-code":"verify-totp";await api("/api/social/auth/two-factor/"+endpoint,{method:"POST",body:JSON.stringify({code,trustDevice:true})});$("twoFactorBox").classList.add("hidden");$("twoFactorSignInCode").value="";await loadMe();await loadFeed();await loadStories();msg("authStatus","You are signed in securely.")}catch(e){msg("authStatus",e.message,true)}finally{b.disabled=false}};
 $("forgotPassword").onclick=async()=>{const email=$("email").value.trim();if(!email){msg("authStatus","Enter your email address first.",true);$("email").focus();return}const b=$("forgotPassword");b.disabled=true;msg("authStatus","Sending password recovery email…");try{await api("/api/social/auth/request-password-reset",{method:"POST",body:JSON.stringify({email,redirectTo:location.origin+"/social/reset-password.html"})});msg("authStatus","If an account exists for this email, a password reset link has been sent. Check your inbox and Spam/Junk.");}catch(e){msg("authStatus",e.message,true)}finally{b.disabled=false}};
 async function api(path,opt={}){const r=await fetch(path,{credentials:"include",...opt,headers:{"Content-Type":"application/json",...(opt.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"Request failed.");return d}
-function show(){const yes=!!me;$("account").classList.toggle("hidden",yes||!window.ySAuthExpanded);$("openAuth").classList.toggle("hidden",yes);$("composer").classList.toggle("hidden",!yes);$("signout").classList.toggle("hidden",!yes);$("profileEditor").classList.toggle("hidden",!yes);$("forgotPassword").classList.toggle("hidden",yes);$("authForm").classList.toggle("hidden",yes);$("signinTab").classList.toggle("hidden",yes);$("signupTab").classList.toggle("hidden",yes);$("verificationNote").classList.toggle("hidden",yes);$("authTitle").textContent=yes?"Signed in as "+me.name:"Join YSCMT";if(yes)loadProfile()}
+let authExpanded=false;
+function show(){const yes=!!me;$("account").classList.toggle("hidden",yes||!authExpanded);$("openAuth").classList.toggle("hidden",yes);$("composer").classList.toggle("hidden",!yes);$("signout").classList.toggle("hidden",!yes);$("profileEditor").classList.toggle("hidden",!yes);$("forgotPassword").classList.toggle("hidden",yes);$("authForm").classList.toggle("hidden",yes);$("signinTab").classList.toggle("hidden",yes);$("signupTab").classList.toggle("hidden",yes);$("verificationNote").classList.toggle("hidden",yes);$("authTitle").textContent=yes?"Signed in as "+me.name:"Join YSCMT";if(yes)loadProfile()}
 window.ySAuthExpanded=false;$("openAuth").addEventListener("click",e=>{e.preventDefault();window.ySAuthExpanded=true;$("account").classList.remove("hidden");$("email").focus();$("account").scrollIntoView({behavior:"smooth",block:"start"});});
 async function loadMe(){try{me=(await api("/api/social/me")).user}catch{me=null}show()}
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
