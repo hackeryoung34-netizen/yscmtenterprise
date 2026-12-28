@@ -681,10 +681,13 @@ async function creatorMonetization(req,res) {
       coalesce(sum(creator_share_minor) filter(where status='reversed'),0)::bigint as reversed_minor,
       coalesce((select sum(amount_minor) from public.social_creator_payouts p where p.creator_id=${user.id}::uuid and p.status in ('requested','approved','paid')),0)::bigint as committed_payout_minor
       from public.social_creator_revenue where creator_id=${user.id}::uuid`;
+    const history=await db`select id,source,creator_share_minor,currency,status,created_at
+      from public.social_creator_revenue where creator_id=${user.id}::uuid
+      order by created_at desc limit 20`;
     const followerCount=Number(rows[0].followers||0);
     const earned=Math.max(0,Number(revenue[0].earned_minor||0)-Number(revenue[0].reversed_minor||0));
     const committed=Number(revenue[0].committed_payout_minor||0);
-    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},payouts_enabled:false});
+    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},history,payouts_enabled:false});
   }
   if(req.method==="POST"){
     const followers=await db`select count(*)::bigint as total from public.social_follows f join social_auth."user" u on u.id=f.follower_id where f.followed_id=${user.id}::uuid and u."emailVerified"=true`;
