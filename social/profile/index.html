@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#155bd7">
 <meta name="robots" content="index,follow">
-<meta name="description" content="Discover people and connect with the YSCMT Social global community.">
-<title>YSCMT Social Profile</title>
+<meta name="description" content="Discover people and connect with the YSCMT global community.">
+<title>YSCMT Profile</title>
 <style>
 :root{color-scheme:light;--blue:#1769e8;--navy:#14233b;--muted:#718096;--line:#e7edf5;--bg:#f3f6fb;--white:#fff}
 *{box-sizing:border-box}
@@ -62,12 +62,12 @@ h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1px;line-height:1.15;margin:0 
 </style>
 </head>
 <body>
-<header class="top"><a class="brand" href="/social/" aria-label="YSCMT Social home">YSCMT <span>SOCIAL</span></a><a class="toplink" href="/social/">← Community feed</a></header>
+<header class="top"><a class="brand" href="/social/" aria-label="YSCMT home">YSCMT</a><a class="toplink" href="/social/">← Community feed</a></header>
 <main>
 <section class="profile-card" id="profile" aria-live="polite"><div class="state">Loading profile…</div></section>
 <div class="below">
-<section class="info"><h2>About YSCMT Social</h2><p>A place to share ideas, celebrate progress and build meaningful connections with people around the world.</p></section>
-<section class="community"><h2>Join the conversation</h2><p>Sign in to publish updates, react to posts and connect with the community.</p><a href="/social/">Explore YSCMT Social →</a></section>
+<section class="info"><h2>About YSCMT</h2><p>A place to share ideas, celebrate progress and build meaningful connections with people around the world.</p></section>
+<section class="community"><h2>Join the conversation</h2><p>Sign in to publish updates, react to posts and connect with the community.</p><a href="/social/">Explore YSCMT →</a></section>
 </div>
 </main>
 <script>
@@ -76,29 +76,29 @@ const username=new URLSearchParams(location.search).get("username")||"";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function count(v){const n=Number(v||0);return Number.isFinite(n)?new Intl.NumberFormat().format(n):"0"}
 function initials(v){return String(v||"Y").trim().slice(0,1).toUpperCase()||"Y"}
-function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"YSCMT Social member":d.toLocaleDateString(undefined,{year:"numeric",month:"long"})}
+function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"YSCMT member":d.toLocaleDateString(undefined,{year:"numeric",month:"long"})}
 function shareProfile(){
  const url=location.href;
  if(navigator.share){navigator.share({title:document.title,url}).catch(()=>{});return}
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(url).then(()=>{const b=document.getElementById("shareProfile");if(b)b.textContent="Link copied"}).catch(()=>{});return}
  const b=document.getElementById("shareProfile");if(b)b.textContent="Copy link from address bar";
 }
-if(!username){root.innerHTML='<div class="state"><strong>Profile not found</strong>Choose a valid public profile link to continue.<p><a href="/social/">Return to YSCMT Social</a></p></div>'}
+if(!username){root.innerHTML='<div class="state"><strong>Profile not found</strong>Choose a valid public profile link to continue.<p><a href="/social/">Return to YSCMT</a></p></div>'}
 else{
  fetch("/api/social/profile?username="+encodeURIComponent(username),{headers:{Accept:"application/json"}})
  .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"This profile could not be loaded.");return d})
  .then(d=>{
   const p=d.profile||{};
   const displayName=p.name||p.username||"YSCMT member";
-  document.title=displayName+" (@"+(p.username||username)+") · YSCMT Social";
+  document.title=displayName+" (@"+(p.username||username)+") · YSCMT";
   const avatar=p.avatar_url||p.image||"";
   const cover=p.cover_url||"";
-  const created=p.created_at?dateLabel(p.created_at):"YSCMT Social member";
+  const created=p.created_at?dateLabel(p.created_at):"YSCMT member";
   root.innerHTML='<div class="cover">'+(cover?'<img src="'+esc(cover)+'" alt="Cover photo for '+esc(displayName)+'">':'')+'</div>'+
    '<div class="identity"><div class="avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="Profile photo of '+esc(displayName)+'">':esc(initials(displayName)))+'</div>'+
    '<div class="name-row"><div><h1>'+esc(displayName)+'</h1><div class="handle">@'+esc(p.username||username)+'</div></div></div>'+
-   '<p class="bio">'+esc(p.bio||"Welcome to my YSCMT Social profile.")+'</p>'+
-   '<div class="actions"><a class="btn btn-primary" id="connectProfile" href="/social/">Connect on YSCMT Social</a><button class="btn btn-secondary" id="shareProfile" type="button">↗ Share profile</button></div>'+
+   '<p class="bio">'+esc(p.bio||"Welcome to my YSCMT profile.")+'</p>'+
+   '<div class="actions"><a class="btn btn-primary" id="connectProfile" href="/social/">Connect on YSCMT</a><button class="btn btn-secondary" id="shareProfile" type="button">↗ Share profile</button></div>'+
    '<div class="stats"><button class="stat stat-link" id="showFollowers" type="button"><strong>'+count(p.followers)+'</strong><span>Followers</span></button><button class="stat stat-link" id="showFollowing" type="button"><strong>'+count(p.following)+'</strong><span>Following</span></button></div><section class="connection-list" id="connectionList" hidden aria-live="polite"><h2 id="connectionTitle">Connections</h2><div id="connectionPeople" class="connection-people">Loading…</div></section>'+
    '<div class="member">Member since '+esc(created)+'</div></div>';
   const connect=document.getElementById("connectProfile");
