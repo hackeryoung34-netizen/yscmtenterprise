@@ -279,6 +279,10 @@
     {
       "source": "/api/social/security-events",
       "destination": "/api/revenue?route=social&action=security-events"
+    },
+    {
+      "source": "/api/social/creator-monetization",
+      "destination": "/api/revenue?route=social&action=creator-monetization"
     }
   ],
   "crons": [
