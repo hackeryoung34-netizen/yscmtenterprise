@@ -702,6 +702,46 @@ async function creatorMonetization(req,res) {
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
 }
 
+async function creatorMonetizationAdmin(req,res) {
+  const session=await sessionFor(req);
+  const adminEmail=String(session&&session.user&&session.user.email||"").toLowerCase();
+  if(!session||!session.user||session.user.emailVerified!==true)return send(res,401,{error:"Sign in with the verified YSCMT admin account."});
+  if(adminEmail!=="yscmtenterprise@gmail.com")return send(res,403,{error:"YSCMT admin access required."});
+  const db=sql();
+  if(req.method==="GET"){
+    const rows=await db`select a.user_id,u.name,u.email,a.follower_count_at_application,a.status,a.revenue_share_percent,a.applied_at,a.reviewed_at,a.review_note,
+      (select count(*)::bigint from public.social_follows f join social_auth."user" fu on fu.id=f.follower_id where f.followed_id=a.user_id and fu."emailVerified"=true) as current_verified_followers
+      from public.social_creator_applications a join social_auth."user" u on u.id=a.user_id order by a.applied_at desc limit 100`;
+    return send(res,200,{applications:rows});
+  }
+  if(req.method==="POST"){
+    const body=req.body||{},action=clean(body.action,24),creatorId=clean(body.creator_id,64);
+    if(!/^[0-9a-f-]{36}$/i.test(creatorId))return send(res,400,{error:"A valid creator account ID is required."});
+    if(action==="review"){
+      const status=clean(body.status,16),note=clean(body.note,500);
+      if(!["approved","rejected","suspended"].includes(status))return send(res,400,{error:"Invalid application decision."});
+      const rows=await db`update public.social_creator_applications set status=${status},reviewed_at=now(),review_note=${note||null}
+        where user_id=${creatorId}::uuid and status in ('pending','approved','rejected','suspended')
+        returning user_id,status,reviewed_at,review_note`;
+      if(!rows.length)return send(res,404,{error:"Creator application not found."});
+      return send(res,200,{application:rows[0]});
+    }
+    if(action==="record_revenue"){
+      const source=clean(body.source,20),reference=clean(body.source_reference,120),currency=clean(body.currency||"NGN",3).toUpperCase(),gross=Number(body.gross_amount_minor);
+      if(!["advertising","sponsorship","other"].includes(source)||!reference||!/^[A-Z]{3}$/.test(currency)||!Number.isSafeInteger(gross)||gross<1)return send(res,400,{error:"Provide a valid revenue source, unique reference, currency and positive amount in minor units."});
+      const approved=await db`select 1 from public.social_creator_applications where user_id=${creatorId}::uuid and status='approved' limit 1`;
+      if(!approved.length)return send(res,403,{error:"Only approved creators can receive monetization revenue."});
+      const share=Math.floor(gross*0.5);
+      const rows=await db`insert into public.social_creator_revenue(creator_id,source,source_reference,gross_amount_minor,creator_share_minor,currency,status)
+        values(${creatorId}::uuid,${source},${reference},${gross},${share},${currency},'confirmed')
+        returning id,creator_id,source,gross_amount_minor,creator_share_minor,currency,status,created_at`;
+      return send(res,201,{revenue:rows[0]});
+    }
+    return send(res,400,{error:"Unknown admin action."});
+  }
+  res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
+}
+
 async function handler(req,res,action) {
   try {
     if(action==="auth")return await authHandler(req,res);
@@ -727,6 +767,7 @@ async function handler(req,res,action) {
     if(action==="security-events")return await securityEvents(req,res);
     if(action==="notifications")return await notifications(req,res);
     if(action==="creator-monetization")return await creatorMonetization(req,res);
+    if(action==="creator-monetization-admin")return await creatorMonetizationAdmin(req,res);
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
