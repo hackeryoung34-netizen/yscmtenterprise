@@ -99,6 +99,15 @@ footer{color:#8a95a6}
  footer{padding:14px 10px 24px}
 }
 
+/* Keep the mobile header compact; the bottom navigation already provides these shortcuts. */
+@media(max-width:650px){
+ .topin{min-width:0}
+ .nav{flex:0 0 auto;gap:7px}
+ .nav a:not(.notification-link):not([href="/social/settings.html"]){display:none}
+ .nav a{width:38px;height:38px}
+}
+
+
 </style></head>
 <body><header class="top"><div class="topin"><a class="brand" href="/social/" aria-label="YSCMT home">YSCMT</a><nav class="nav"><a href="/social/#composer" aria-label="Create post">＋</a><a class="notification-link" href="/social/notifications.html" aria-label="Notifications" title="Notifications">♧<span class="notification-badge" data-notification-badge hidden></span></a><a href="/social/connections.html" aria-label="Find people">⌕</a><a href="/social/connections.html" aria-label="Messenger">✉</a><a href="/social/settings.html" aria-label="Settings">⚙</a></nav></div></header>
 <main class="wrap"><aside class="panel side"><strong>Community</strong><a class="active" href="#feed">⌂ Home Feed</a><a href="#account">◉ My Account</a><a class="notification-link" href="/social/notifications.html">♧ Notifications <span class="notification-badge" data-notification-badge hidden></span></a><a href="#rules">◇ Community Rules</a><a href="/social/connections.html">👥 Friends & Messenger</a></aside>
