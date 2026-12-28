@@ -218,6 +218,20 @@ section.content{padding:65px 0}
 .announcement p{font-size:13px;color:var(--muted)}
 .announcement a{display:inline-block;color:#078db7;font-size:12px;font-weight:bold;margin-top:12px}
 
+/* NEW YEAR 2027 FEATURED ANNOUNCEMENT */
+.new-year-announcement{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.35fr .8fr;gap:24px;align-items:center;padding:clamp(22px,4vw,42px);border:1px solid #d6a83f;border-radius:14px;color:#fff;background:radial-gradient(circle at 85% 15%,#2368ad 0,#0a2c61 36%,#061a3c 75%);box-shadow:0 16px 38px #08213b22}
+.new-year-announcement:before{content:"";position:absolute;z-index:-1;width:280px;height:280px;right:12%;top:-190px;border:28px solid #f2b63245;border-radius:50%;box-shadow:0 0 0 22px #ffffff0a,0 0 65px #1cb9ec55}
+.new-year-announcement:after{content:"✦  ✧  ✦";position:absolute;right:22px;top:15px;color:#ffd56b;font-size:25px;letter-spacing:12px;text-shadow:0 0 20px #ffce55}
+.new-year-copy small{display:inline-block;color:#ffd56b;font-size:11px;font-weight:800;letter-spacing:2px}
+.new-year-copy h3{font-size:clamp(27px,4vw,43px);line-height:1.1;color:#fff;margin:10px 0}
+.new-year-copy h3 span{color:#ffd45d}
+.new-year-copy p{max-width:650px;color:#e3efff;font-size:14px}
+.new-year-side{text-align:center;border:1px solid #ffffff3d;background:#ffffff12;border-radius:12px;padding:20px}
+.new-year-side strong{display:block;color:#ffd45d;font-size:clamp(38px,6vw,62px);line-height:1.05;text-shadow:0 5px 18px #0008}
+.new-year-side span{display:block;color:#fff;font-size:12px;font-weight:700;letter-spacing:1px;margin:8px 0 15px}
+.new-year-side a{display:inline-block!important;margin:0!important;padding:10px 15px;border-radius:5px;background:#f2b632;color:#08213b!important;font-weight:800!important}
+@media(max-width:650px){.new-year-announcement{grid-template-columns:1fr;gap:17px}.new-year-side{padding:16px}.new-year-copy h3{font-size:31px}}
+
 /* PARTNERS */
 .partners{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .partner{background:white;border:1px solid #dce5ed;padding:20px;text-align:center;color:#60758a;font-weight:bold;font-size:13px}
@@ -1262,6 +1276,18 @@ html.yscmt-chat-fullscreen #yscmt-chat-launch {
    <p>Updates from YSCMT Enterprise.</p>
   </div>
   <div class="announcements">
+   <article class="new-year-announcement">
+    <div class="new-year-copy">
+     <small>SEASONAL MESSAGE · 28 DECEMBER 2026</small>
+     <h3>Happy New Year <span>2027!</span></h3>
+     <p>YSCMT Enterprise wishes our valued customers, students, partners and the entire community a year filled with knowledge, new opportunities, good health and lasting success. Thank you for being part of our journey. Together, let’s build a brighter digital future.</p>
+    </div>
+    <div class="new-year-side">
+     <strong>2027</strong>
+     <span>BEST WISHES FOR A SUCCESSFUL NEW YEAR</span>
+     <a href="https://wa.me/212632138231" target="_blank" rel="noopener noreferrer">CONTACT US ON WHATSAPP</a>
+    </div>
+   </article>
    <article class="announcement"><small>COMPANY UPDATE</small><h3>Welcome to YSCMT Enterprise</h3><p>Learn about our technology services, learning areas and digital initiatives.</p><a href="#about">ABOUT US</a></article>
    <article class="announcement"><small>SERVICES</small><h3>Explore Our Digital Services</h3><p>Find out how software development, cybersecurity and digital solutions can support your goals.</p><a href="#services">OUR SERVICES</a></article>
    <article class="announcement"><small>ENQUIRIES</small><h3>Work With YSCMT</h3><p>Have a project, partnership idea or training enquiry? Get in touch.</p><a href="#contact">CONTACT US</a></article>
