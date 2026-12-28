@@ -37,6 +37,14 @@
       "destination": "/api/revenue?route=social&action=media-profile"
     },
     {
+      "source": "/api/social/stories/view",
+      "destination": "/api/revenue?route=social&action=story-view"
+    },
+    {
+      "source": "/api/social/stories",
+      "destination": "/api/revenue?route=social&action=stories"
+    },
+    {
       "source": "/api/social/feed",
       "destination": "/api/revenue?route=social&action=feed"
     },
