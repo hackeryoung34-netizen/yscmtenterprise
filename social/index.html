@@ -262,7 +262,7 @@ function openStory(index){
   $("storyViewerViews").textContent=(item.view_count||0)+" views";
   $("deleteStory").classList.toggle("hidden",!item.is_mine);
   $("storyProgress").style.width="100%";
-  if(me&&!item.is_mine)api("/api/social/stories/view",{method:"POST",body:JSON.stringify({story_id:item.id})}).then(r=>{$("storyViewerViews").textContent=(r.view_count||item.view_count||0)+" views";}).catch(()=>{});
+  if(me&&!item.is_mine)api("/api/social/stories/view",{method:"POST",body:JSON.stringify({story_id:item.id})}).then(r=>{item.viewed_by_me=true;item.view_count=r.view_count||item.view_count||0;$("storyViewerViews").textContent=item.view_count+" views";renderStories();}).catch(()=>{});
 }
 function closeStory(){const video=$("storyViewerMedia").querySelector("video");if(video)video.pause();$("storyViewer").classList.add("hidden");$("storyViewerMedia").innerHTML="";}
 $("storyTray").addEventListener("click",e=>{const card=e.target.closest("[data-story-index]");if(card)openStory(Number(card.dataset.storyIndex));});
