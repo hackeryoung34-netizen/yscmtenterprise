@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1769e8"><meta name="description" content="YSCMT Creator Monetization: eligibility, creator earnings and revenue share."><title>Creator Monetization · YSCMT</title>
+<style>
+:root{color-scheme:light;--blue:#1769e8;--ink:#172033;--muted:#687386;--line:#e6eaf0;--bg:#f4f7fb;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.top{height:66px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(18px,calc((100% - 960px)/2));position:sticky;top:0}.brand{font-size:23px;font-weight:900;letter-spacing:-1px;color:var(--blue);text-decoration:none}.back{font-weight:700;color:#526078;text-decoration:none;background:#f2f5fa;padding:9px 13px;border-radius:10px}main{max-width:920px;margin:32px auto;padding:0 18px 60px}.intro{padding:28px;border-radius:20px;background:linear-gradient(120deg,#102d63,#1769e8 70%,#3999ee);color:#fff;box-shadow:0 12px 30px #1769e82b}.eyebrow{font-size:11px;font-weight:850;letter-spacing:1.5px;color:#d9eaff}.intro h1{font-size:clamp(26px,5vw,36px);line-height:1.12;letter-spacing:-1px;margin:9px 0}.intro p{max-width:650px;color:#edf5ff;margin:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:21px;box-shadow:0 5px 20px #17203308}.card h2{font-size:16px;margin:0 0 8px}.big{font-size:32px;font-weight:900;letter-spacing:-1px;margin:6px 0}.muted{color:var(--muted);font-size:13px}.progress{height:10px;border-radius:99px;background:#edf1f7;overflow:hidden;margin:15px 0 8px}.bar{height:100%;width:0;background:linear-gradient(90deg,#1769e8,#4aa2ff);border-radius:99px;transition:width .25s}.share{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line);margin-top:12px}.share strong{font-size:21px;color:var(--blue)}.btn{border:0;border-radius:11px;padding:12px 17px;background:linear-gradient(135deg,#1769e8,#2c82f4);color:#fff;font-weight:800;cursor:pointer}.btn:disabled{opacity:.55;cursor:not-allowed}.status{margin-top:12px;color:#526078;font-size:13px;min-height:20px}.pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#edf4ff;color:#155bd7;font-size:11px;font-weight:850;text-transform:uppercase;letter-spacing:.5px}.notice{margin-top:17px;padding:15px 17px;border:1px solid #e7eaf0;border-radius:13px;background:#fff;color:#5e6a7e;font-size:13px}.notice strong{color:#24334b}.full{grid-column:1/-1}.hidden{display:none!important}@media(max-width:650px){.top{height:58px;padding:0 13px}.brand{font-size:20px}main{margin:14px auto;padding:0 10px 35px}.intro{padding:21px 19px;border-radius:16px}.grid{grid-template-columns:1fr;gap:11px;margin-top:12px}.card{padding:18px;border-radius:15px}.full{grid-column:auto}.big{font-size:29px}}
+</style></head><body>
+<header class="top"><a class="brand" href="/social/">YSCMT</a><a class="back" href="/social/">← Feed</a></header>
+<main><section class="intro"><div class="eyebrow">YSCMT CREATOR PROGRAM</div><h1>Grow your audience. Share in the value.</h1><p>Creators with at least 100,000 verified followers can apply. Approved creators receive 50% of eligible, confirmed advertising revenue attributed to their content.</p></section>
+<div class="grid">
+<section class="card"><h2>Your followers</h2><div class="big" id="followers">—</div><div class="muted" id="eligibilityText">Checking your eligibility…</div><div class="progress"><div class="bar" id="progress"></div></div><div class="muted" id="progressText">0 / 100,000 verified followers</div><button class="btn hidden" id="apply" type="button">Apply to Creator Program</button><div class="status" id="applyStatus" role="status" aria-live="polite"></div></section>
+<section class="card"><h2>Application status</h2><div class="big" id="applicationStatus">—</div><div class="muted" id="applicationNote">Your application status will appear here.</div><div class="share"><span>Creator revenue share</span><strong>50%</strong></div><div class="muted">The remaining 50% stays with YSCMT to operate the platform.</div></section>
+<section class="card full"><h2>Your creator earnings</h2><div class="big" id="earned">₦0.00</div><div class="muted">Confirmed creator share from eligible revenue recorded by YSCMT.</div><div class="share"><span>Available balance</span><strong id="available">₦0.00</strong></div><div class="muted" id="payoutNote">Payouts are not enabled yet. YSCMT must first connect and verify its creator payment process and confirm eligible revenue.</div></section>
+</div>
+<div class="notice"><strong>Important:</strong> Reaching 100,000 followers qualifies you to apply; it does not guarantee earnings. YSCMT will check follower authenticity, account standing and eligible revenue. Fake, purchased or coordinated followers may lead to rejection or suspension. Earnings are based on confirmed revenue—not follower count alone.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(v||0)/100);
+async function load(){
+ try{
+  const r=await fetch("/api/social/creator-monetization",{credentials:"include",headers:{Accept:"application/json"}});
+  const d=await r.json();if(!r.ok)throw Error(d.error||"Please sign in to view Creator Monetization.");
+  const followers=Number(d.followers||0),threshold=Number(d.threshold||100000),eligible=!!d.eligible;
+  $("followers").textContent=new Intl.NumberFormat().format(followers);
+  $("eligibilityText").textContent=eligible?"You meet the follower threshold.":"You need "+new Intl.NumberFormat().format(Math.max(0,threshold-followers))+" more verified followers.";
+  $("progress").style.width=Math.min(100,followers/threshold*100)+"%";
+  $("progressText").textContent=new Intl.NumberFormat().format(followers)+" / "+new Intl.NumberFormat().format(threshold)+" verified followers";
+  if(d.application){
+   $("applicationStatus").textContent=d.application.status.charAt(0).toUpperCase()+d.application.status.slice(1);
+   $("applicationNote").textContent=d.application.status==="approved"?"Your creator application has been approved.":d.application.status==="pending"?"Your application is waiting for YSCMT review.":d.application.review_note||"See the review note from YSCMT.";
+   if(d.application.status==="rejected"&&eligible)$("apply").classList.remove("hidden");
+  }else{
+   $("applicationStatus").textContent=eligible?"Eligible to apply":"Not yet eligible";
+   $("applicationNote").textContent="Apply after reaching 100,000 verified followers.";
+   if(eligible)$("apply").classList.remove("hidden");
+  }
+  $("earned").textContent=money(d.earnings?.earned_minor);
+  $("available").textContent=money(d.earnings?.available_minor);
+ }catch(e){$("eligibilityText").textContent=e.message;$("applicationStatus").textContent="Sign in required";$("applicationNote").textContent="Sign in with your verified YSCMT account, then refresh this page.";}
+}
+$("apply").addEventListener("click",async()=>{
+ const b=$("apply");b.disabled=true;$("applyStatus").textContent="Submitting your application…";
+ try{const r=await fetch("/api/social/creator-monetization",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Could not submit application.");$("applyStatus").textContent=d.submitted?"Application submitted successfully.":"Your application is already "+(d.application?.status||"on file")+".";b.classList.add("hidden");await load();}
+ catch(e){$("applyStatus").textContent=e.message;}finally{b.disabled=false;}
+});
+load();
+</script></body></html>
