@@ -524,7 +524,8 @@ async function messages(req,res){
       const rows=await db`SELECT m.id,m.sender_id,m.sender_id=${user.id}::uuid AS is_mine,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
         JOIN social_auth."user" u ON u.id=m.sender_id WHERE m.conversation_id=${cid}::uuid ORDER BY m.created_at ASC LIMIT 200`;
       await db`UPDATE public.social_messages SET read_at=now() WHERE conversation_id=${cid}::uuid AND sender_id<>${user.id}::uuid AND read_at IS NULL`;
-      return send(res,200,{messages:rows});
+      const peer=await db`SELECT user_id FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id<>${user.id}::uuid LIMIT 1`;
+      return send(res,200,{messages:rows,other_user_id:peer[0]?.user_id||null});
     }
     const rows=await db`SELECT c.id AS conversation_id,c.updated_at,
       (SELECT u.name FROM public.social_conversation_members cm JOIN social_auth."user" u ON u.id=cm.user_id WHERE cm.conversation_id=c.id AND cm.user_id<>${user.id}::uuid LIMIT 1) AS other_name,
