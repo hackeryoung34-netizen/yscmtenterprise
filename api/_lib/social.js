@@ -1060,6 +1060,8 @@ async function paystackTransferApproval(req,res,expectedDomain) {
         and p.currency='NGN'
         and p.status='approved'
         and p.amount_minor>=100000
+        and p.transfer_initiated_at is not null
+        and p.transfer_status in ('initiating','otp','pending','success')
         and r.recipient_code<>''
         and a.status='approved'
       limit 1`;
