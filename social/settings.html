@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1877f2"><title>Settings · YSCMT</title>
+<html lang="en" class="auth-pending"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1877f2"><title>Settings · YSCMT</title>
 <style>
 :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c1e21;background:#f0f2f5}*{box-sizing:border-box}body{margin:0}.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e4e6eb;padding:13px 16px}.topin{max-width:900px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;color:#1877f2;text-decoration:none;font-size:21px}.back{color:#1877f2;text-decoration:none;font-weight:750}.wrap{max-width:900px;margin:24px auto;padding:0 14px}.intro{margin:0 0 16px}.intro h1{font-size:25px;margin:0 0 4px}.muted{color:#65676b;font-size:13px}.card{background:#fff;border:1px solid #e4e6eb;border-radius:14px;padding:18px;margin:13px 0;box-shadow:0 1px 2px #00000008}.card h2{font-size:18px;margin:0 0 13px}.field{display:block;width:100%;padding:11px 12px;border:1px solid #ccd0d5;border-radius:9px;margin:6px 0 12px;background:#fff;font:inherit}.label{font-size:13px;font-weight:750}.btn{border:0;border-radius:9px;padding:10px 15px;font-weight:800;cursor:pointer;background:#e4e6eb;color:#242526}.primary{background:#1877f2;color:#fff}.danger{background:#ffebe9;color:#b42318}.status{min-height:20px;color:#087b53;font-size:13px;margin-top:8px}.error{color:#b42318}.photos{display:grid;grid-template-columns:100px 1fr;gap:13px;align-items:center}.avatar{width:94px;height:94px;border-radius:50%;object-fit:cover;background:#e4e6eb}.cover{width:100%;height:94px;object-fit:cover;border-radius:10px;background:#e4e6eb}.upload{display:block;margin:12px 0;font-size:13px;color:#65676b}.upload input{display:block;margin-top:6px;max-width:100%}.line{height:1px;background:#eee;margin:15px 0}.actions{display:flex;gap:9px;flex-wrap:wrap}.readonly{background:#f0f2f5;color:#65676b}.tip{background:#f0f6ff;border-radius:10px;padding:12px;color:#344054;font-size:13px;line-height:1.5}footer{text-align:center;padding:25px;color:#65676b;font-size:12px}@media(max-width:600px){body{background:#fff}.wrap{margin:15px auto;padding:0 10px}.card{border-radius:0;border-left:0;border-right:0;margin:0;padding:17px 13px;box-shadow:none;border-bottom:7px solid #f0f2f5}.intro{padding:0 5px}.photos{grid-template-columns:76px 1fr}.avatar{width:72px;height:72px}.cover{height:72px}.top{padding:11px 13px}}
-</style></head><body>
+</style><style>html.auth-pending body>*{visibility:hidden!important}html.auth-pending body{background:#f0f2f5!important}</style></head><body>
 <header class="top"><div class="topin"><a class="brand" href="/social/">YSCMT</a><a class="back" href="/social/">← Back to feed</a></div></header>
 <main class="wrap"><div class="intro"><h1>Settings</h1><div class="muted">Manage your YSCMT account and public profile.</div></div>
 <section class="card"><h2>Account information</h2><div class="label">Signed in as</div><input id="accountName" class="field readonly" readonly value="Loading…"><div class="label">Email address</div><input id="accountEmail" class="field readonly" readonly value="Loading…"><p class="muted">Your email address is used for account sign-in and verification.</p><div id="accountStatus" class="status" aria-live="polite"></div></section>
@@ -50,4 +50,14 @@ async function uploadFile(inputId,purpose){const file=$(inputId).files?.[0];if(!
 $("avatarFile").onchange=()=>uploadFile("avatarFile","avatar");$("coverFile").onchange=()=>uploadFile("cover","cover");
 $("signout").onclick=async()=>{const b=$("signout");b.disabled=true;try{await api("/api/social/auth/sign-out",{method:"POST",body:"{}"});location.href="/social/"}catch(e){status("securityStatus",e.message,true);b.disabled=false}};
 load();loadBlocked();loadNotificationPreferences();loadSessions();loadSecurityEvents();
+</script><script>
+(async function(){
+  try{
+    const response=await fetch("/api/social/me",{credentials:"include",headers:{Accept:"application/json"}});
+    if(!response.ok){location.replace("/social/");return;}
+    const data=await response.json();
+    if(!data||!data.user||!data.user.id){location.replace("/social/");return;}
+    document.documentElement.classList.remove("auth-pending");
+  }catch(error){location.replace("/social/");}
+})();
 </script></body></html>

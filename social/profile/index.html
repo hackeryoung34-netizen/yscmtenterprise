@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="auth-pending">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -60,7 +60,7 @@ h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1px;line-height:1.15;margin:0 
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
-</head>
+<style>html.auth-pending body>*{visibility:hidden!important}html.auth-pending body{background:#f0f2f5!important}</style></head>
 <body>
 <header class="top"><a class="brand" href="/social/" aria-label="YSCMT home">YSCMT</a><a class="toplink" href="/social/">← Community feed</a></header>
 <main>
@@ -131,5 +131,15 @@ else{
  .catch(e=>{root.innerHTML='<div class="state"><strong>We couldn’t load this profile</strong>'+esc(e.message||"Please try again later.")+'<p><a href="/social/">Back to community feed</a></p></div>'});
 }
 </script>
-</body>
+<script>
+(async function(){
+  try{
+    const response=await fetch("/api/social/me",{credentials:"include",headers:{Accept:"application/json"}});
+    if(!response.ok){location.replace("/social/");return;}
+    const data=await response.json();
+    if(!data||!data.user||!data.user.id){location.replace("/social/");return;}
+    document.documentElement.classList.remove("auth-pending");
+  }catch(error){location.replace("/social/");}
+})();
+</script></body>
 </html>
