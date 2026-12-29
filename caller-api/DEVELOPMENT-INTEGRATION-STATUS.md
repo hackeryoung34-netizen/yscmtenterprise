@@ -10,55 +10,54 @@ Updated: 2026-12-29
 - Branch ID: `br-delicate-water-bgnms8qg`
 - Database: `callerdb`
 - PostgreSQL: 18
-- Dedicated database schema: 13 CALLER tables created by migration `0001_caller_core_schema.sql`.
-- Migration was first prepared on an isolated temporary branch, inspected, and then applied only to the dedicated CALLER development branch.
+- 13 CALLER application tables created by `db/migrations/0001_caller_core_schema.sql`.
+- Migration was first prepared on a temporary Neon branch, inspected, then applied only to the dedicated CALLER development branch.
 
 ## Managed Better Auth
 
-Managed Better Auth has been provisioned on the same dedicated development branch, using the Better Auth provider.
-
-- Auth base URL: `https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth`
+- Provider: Managed Better Auth
+- Auth URL: `https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth`
 - JWKS URL: `https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth/.well-known/jwks.json`
-- Application name: `YSCMT CALLER`
-- Trusted redirect domain: `https://www.yscmtenterprise.ng`
+- Application name: YSCMT CALLER
+- Trusted origin: `https://www.yscmtenterprise.ng`
 - Localhost access: disabled
-- Email/password sign-in: enabled
-- Email verification required: enabled
-- Verification method: OTP
-- Verification emails on sign-up/sign-in: enabled
-- Session revocation on password reset: enabled
-- OAuth providers: none configured for production use
-- Email sender: Neon shared sender remains configured; a branded YSCMT SMTP sender still needs to be configured and tested before public launch.
+- Email/password: enabled; verification required using OTP; session revocation on password reset enabled.
+- Neon shared sender remains configured; branded YSCMT SMTP is still outstanding.
 
-No user accounts were created as part of provisioning. No auth secret was copied into source code or printed in this status document.
+## Code added on `feature/caller-backend-integration`
 
-## Database route defaults
+- CALLER API database pool and Neon JWT verifier.
+- Authenticated account bootstrap that maps issuer + subject to a new internal account and creates an empty NGN wallet.
+- Read-only wallet balance endpoint.
+- Quote endpoint that checks approved route configuration and fails closed when the route is disabled.
+- Call endpoint that remains disabled and returns 503.
+- Neon `@neon/auth` client dependency and web sign-up/sign-in/OTP verification/sign-out panel.
+- Same-site `/caller-auth` Vercel rewrite to the dedicated Neon Auth endpoint.
 
-The `caller_route_config` table contains Nigeria (NG) and Morocco (MA). Both are disabled and have no tariff configured. This is intentional. The UI and API must continue to fail closed until route eligibility, tariffs, taxes, caller ID and Twilio Geo Permissions are confirmed.
+These are source-code changes on a separate branch only. They have not been deployed or end-to-end tested.
 
-## Current implementation boundaries
+## Verified database defaults
 
-The database and Managed Better Auth service exist on the isolated development branch, but this does not yet mean the web/mobile app or API is connected.
+The `caller_route_config` table contains Nigeria (NG) and Morocco (MA). Both routes are disabled and have no tariff configured. All 13 application tables currently have RLS disabled. They must not be exposed through a browser-facing Data API until a tested ownership policy and grants are in place.
 
-Still required before end-to-end production readiness:
+## Remaining before production readiness
 
-1. Add the current `@neon/auth` client SDK to the CALLER app and implement sign-up, sign-in, verification, password recovery, session and sign-out screens.
-2. Use a same-site auth proxy or another verified first-party session approach for the YSCMT web domain; do not assume cross-site cookies will work in iOS Safari.
-3. Connect API handlers to the dedicated database using a least-privilege runtime role, not the database owner.
-4. Map the verified Managed Better Auth issuer + subject to an internal CALLER account and enforce ownership/roles server-side.
-5. Add RLS or an equivalent proven isolation boundary; the 13 new application tables currently have RLS disabled and must not be exposed through a browser-facing Data API.
-6. Implement database-enforced balanced journal posting, immutable posted journals, row locking, atomic reservations, idempotent settlement and reconciliation.
-7. Implement the Paystack CALLER adapter separately from all existing YSCMT Paystack webhooks and settings.
-8. Implement Twilio outbound call creation, signed status callbacks, call-state reconciliation, country-specific route and tariff checks.
-9. Run PostgreSQL integration, auth, webhook replay, concurrency, abuse and failure-mode tests.
-10. Configure production secrets through Vercel environment settings. Never put them in GitHub or browser bundles.
+1. Create and configure a dedicated least-privilege database runtime role and store its connection string only in Vercel environment settings.
+2. Configure a branded SMTP sender and verify sign-up OTP, recovery and email deliverability.
+3. Test the same-site auth proxy, cookies, OTP flow, session persistence and token refresh on iOS Safari and desktop browsers.
+4. Implement/verify native iOS and Android secure token storage.
+5. Enforce row ownership, roles and account status on every API operation; add RLS or another proven tenant-isolation boundary.
+6. Add balanced, immutable, atomic ledger posting and reservation/settlement/refund procedures, with PostgreSQL concurrency tests.
+7. Implement a dedicated CALLER Paystack adapter with signature verification, provider transaction lookup, idempotency and reconciliation. Do not alter existing YSCMT Paystack settings or webhooks.
+8. Implement Twilio outbound call creation, signed callbacks, fraud controls, call reconciliation and encrypted destination storage.
+9. Confirm real NG and MA carrier rates, caller-ID rules, taxes, local legal/operator obligations and Twilio Voice Geo Permissions.
+10. Run end-to-end and security tests, then request explicit approval before production deployment or enabling paid features.
 
 ## Explicitly not done
 
-- No Vercel environment variables have been added.
-- No Vercel deployment was triggered.
-- No source code has been merged into `main`.
-- No Student Portal or Revenue database/resource was changed.
-- No existing Paystack webhook, key or setting was changed.
-- No Twilio credential, number, Geo Permission or account setting was changed.
-- No live call, wallet top-up, refund or payout can be initiated.
+- No Vercel environment variables added and no deployment triggered.
+- No source merged into `main`.
+- No Student Portal or Revenue database/resource changed.
+- No existing Paystack webhook/key/setting changed.
+- No Twilio credential, number or Geo Permission changed.
+- No live calls, top-ups, refunds or payouts enabled.
