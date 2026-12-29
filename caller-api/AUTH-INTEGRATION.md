@@ -1,19 +1,12 @@
 # YSCMT CALLER — authentication integration
 
-**Development status: Managed Better Auth is provisioned on the isolated CALLER development branch. The app and API are not yet connected to it.**
+**Development status: Neon Managed Better Auth is provisioned and the web client integration is present on the dedicated feature branch. It has not been deployed or end-to-end tested.**
 
 ## Selected integration boundary
 
-The API will verify short-lived JWTs issued by the dedicated Neon Managed Better Auth instance. Registration, sign-in, email verification, password recovery and session management remain with Neon Managed Better Auth; the CALLER API does not implement password storage or custom token signing.
+The API verifies short-lived JWTs issued by the dedicated Neon Managed Better Auth instance. Registration, sign-in, email verification, password recovery and session management remain with Neon Managed Better Auth; the CALLER API does not implement password storage or custom token signing.
 
-The verifier is in `src/auth/neon-token.mjs`. It:
-- Uses the configured JWKS endpoint and verifies the EdDSA signature.
-- Requires the configured issuer and audience to match the Neon Auth origin.
-- Rejects malformed, expired, incorrectly signed or incorrectly scoped tokens.
-- Returns only the stable subject identifier to application code.
-- Never logs or returns bearer tokens or provider error details.
-
-Identity verification is not authorization. Every wallet, payment, KYC, call, messaging and admin operation must still enforce server-side account ownership, role and eligibility checks. The verified issuer + subject must be mapped to the internal CALLER account; do not assume the auth subject itself is the account ID.
+The verifier is in `src/auth/neon-token.mjs`. It uses the configured JWKS endpoint, pins EdDSA, validates issuer and audience against the Auth origin, rejects expired or malformed tokens, and returns only the stable subject identifier. Identity verification is not authorization: protected actions must still resolve the verified issuer + subject to an internal CALLER account and load status/roles from trusted database records.
 
 ## Dedicated development auth instance
 
@@ -23,41 +16,44 @@ Identity verification is not authorization. Every wallet, payment, KYC, call, me
 - Database: `callerdb`
 - Development Auth URL: `https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth`
 - Development JWKS URL: `https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth/.well-known/jwks.json`
-- Trusted redirect origin: `https://www.yscmtenterprise.ng`
-- Localhost: disabled
-- Email/password: enabled; email verification required using OTP; session revocation on password reset enabled.
-- Email sender: Neon shared sender remains in place; branded YSCMT SMTP is not configured yet.
+- Trusted origin: `https://www.yscmtenterprise.ng`
+- Localhost access: disabled
+- Email/password sign-in: enabled; email verification required using OTP; session revocation on password reset enabled.
+- Email sender: Neon shared sender remains configured; branded YSCMT SMTP still needs to be configured and tested.
 
-These URLs are configuration identifiers, not credentials. No auth secret is stored in this repository.
+## Client and same-site proxy
+
+- `caller-app/src/auth.ts` initializes the current `@neon/auth` client.
+- `caller-app/src/components/AuthPanel.tsx` provides web sign-up, sign-in, email OTP verification and sign-out UI.
+- `vercel.json` includes a same-site `/caller-auth` rewrite to the dedicated Neon Auth endpoint, so the browser uses the YSCMT site origin rather than relying directly on third-party cookies.
+- Native iOS/Android sign-in remains disabled in the UI until secure native token storage is implemented and tested.
+
+The same-site rewrite is source configuration only; it has not been deployed or tested in iOS Safari. Confirm cookie forwarding, OTP delivery, session persistence, sign-out and token refresh on the actual production domain before enabling customer accounts.
+
+## API integration
+
+- `api/_lib/caller-auth.js` validates Bearer tokens through the existing Neon JWKS verifier.
+- `api/_lib/caller-db.js` expects a dedicated `CALLER_DATABASE_URL`.
+- `api/caller/me.js` creates the internal account, identity mapping and empty NGN wallet on first authenticated access.
+- `api/caller/wallet.js` reads the posted-ledger balance.
+- `api/caller/quote.js` returns a quote only when the country route has an approved enabled tariff.
+- `api/caller/calls.js` remains fail-closed and returns 503.
 
 ## Required server environment
 
-Set these only in the dedicated YSCMT CALLER API deployment:
-- `NEON_AUTH_BASE_URL` — the dedicated CALLER Managed Better Auth URL.
-- `NEON_AUTH_JWKS_URL` — the JWKS URL supplied by that same CALLER auth instance.
-- `CALLER_DATABASE_URL` — a least-privilege CALLER runtime connection, never the database owner connection.
+Set only in the dedicated YSCMT CALLER API deployment:
+- `NEON_AUTH_BASE_URL`
+- `NEON_AUTH_JWKS_URL`
+- `CALLER_DATABASE_URL` (least-privilege runtime role, not the database owner)
 
-Do not use Student Portal or Revenue database/auth settings. Never put database credentials or provider secrets in the iOS, Android or browser bundle.
-
-## Required client integration
-
-Use the current Neon Managed Better Auth SDK (`@neon/auth`) rather than constructing a custom password/session system. For web, implement a same-site first-party auth proxy or another tested first-party cookie strategy; do not assume cross-site cookies work reliably in iOS Safari. For native iOS/Android, use a documented secure token-storage approach and short-lived JWTs. Retrieve the JWT for protected API calls and send it as a Bearer token.
-
-## Production activation sequence
-
-1. Complete the client SDK integration and sign-up/sign-in/OTP verification/password recovery/session/sign-out screens.
-2. Configure and test a branded email sender for YSCMT.
-3. Set the server environment variables in the dedicated API deployment and verify the issuer/JWKS pair belongs to this same auth instance.
-4. Implement issuer + subject to internal account mapping and load roles/status from trusted database records for each privileged action.
-5. Implement least-privilege database access and a proven row-isolation boundary.
-6. Complete integration, abuse, session revocation, recovery and security review before enabling customer accounts.
+Never use Student Portal or Revenue database/auth settings. Never put database credentials or provider secrets in the iOS, Android or browser bundle.
 
 ## Not yet done
 
-- The CALLER app has not yet been connected to the auth SDK.
-- No production Vercel environment variables have been set.
-- No API deployment has been made.
-- No user account has been created.
-- No OAuth provider or branded SMTP sender has been configured.
-- No live calls, top-ups, refunds or payouts are enabled.
-- No existing YSCMT project or database was touched.
+- No Vercel environment variables have been added and no deployment was triggered.
+- No production auth or API integration test has been completed.
+- No branded SMTP sender has been configured.
+- No native iOS/Android secure token storage is implemented.
+- No RLS or equivalent database isolation boundary is enabled; the CALLER application tables must not be exposed through a browser-facing Data API.
+- Ledger posting enforcement, Paystack settlement, Twilio voice integration and production compliance remain outstanding.
+- No live call, wallet top-up, refund or payout is enabled.
