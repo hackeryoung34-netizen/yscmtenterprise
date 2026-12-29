@@ -969,7 +969,7 @@ async function paystackTransferWebhook(req,res) {
   const modern=String(req.headers["paystack-signature"]||"");
   const legacy=String(req.headers["x-paystack-signature"]||"");
   let verified=false;
-  const signingSecret=process.env.PAYSTACK_WEBHOOK_SECRET||"";
+  const signingSecret=process.env.PAYSTACK_WEBHOOK_SECRET||process.env.REVENUE_PAYSTACK_WEBHOOK_SECRET||"";
   if(modern&&signingSecret.startsWith("whsec_")){
     const parts=modern.split(",").map(part=>part.trim());
     const timestamp=parts.find(part=>part.startsWith("t="))?.slice(2)||"";
@@ -984,7 +984,7 @@ async function paystackTransferWebhook(req,res) {
       });
     }
   }else if(legacy){
-    const secret=process.env.PAYSTACK_SECRET_KEY||"";
+    const secret=process.env.PAYSTACK_SECRET_KEY||process.env.REVENUE_PAYSTACK_SECRET_KEY||"";
     if((secret.startsWith("sk_live_")||secret.startsWith("sk_test_"))&&/^[a-f0-9]{128}$/i.test(legacy)){
       const expected=createHmac("sha512",secret).update(raw).digest();
       const candidate=Buffer.from(legacy,"hex");
