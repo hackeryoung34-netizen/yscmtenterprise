@@ -825,7 +825,10 @@ async function creatorMonetizationAdmin(req,res) {
         processed_at=case when ${decision}='rejected' then now() else null end
         where p.id=${payoutId}::uuid and p.status='requested'
           and p.currency='NGN' and p.amount_minor>=100000
-          and p.payout_reference ~ '^[a-zA-Z0-9_-]{16,50}
+          and p.payout_reference ~ '^[a-zA-Z0-9_-]{16,50}$'
+          and exists(select 1 from public.social_creator_applications a where a.user_id=p.creator_id and a.status='approved')
+          and exists(select 1 from public.social_creator_payout_recipients r where r.creator_id=p.creator_id and r.recipient_code<>'')
+        returning p.id,p.creator_id,p.amount_minor,p.currency,p.status,p.payout_reference,p.requested_at,p.processed_at,p.admin_note`;
       if(!rows.length)return send(res,409,{error:"This payout is no longer pending or its creator is not approved."});
       return send(res,200,{payout:rows[0],message:decision==="approved"?"Payout approved for payment. No transfer has been sent yet.":"Payout request rejected."});
     }
