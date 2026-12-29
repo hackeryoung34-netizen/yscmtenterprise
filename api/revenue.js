@@ -300,6 +300,11 @@ async function featuredPaymentWebhook(req,res,sql){
   let event;
   try{event=JSON.parse(raw.toString("utf8"));}catch{return send(res,400,{error:"Invalid webhook payload."});}
   const eventType=clean(event&&event.event,80)||"unknown";
+  // Paystack allows one webhook URL per integration. Keep this existing endpoint
+  // as the shared receiver for Featured Business, invoice, and creator transfers.
+  if(eventType==="transfer.success"||eventType==="transfer.failed"||eventType==="transfer.reversed"){
+    return await social.handler(req,res,"paystack-transfer-webhook");
+  }
   const reference=clean(event&&event.data&&event.data.reference,100)||null;
   if(reference&&reference.startsWith("YSCMTINV"))return await billing.invoiceWebhook(req,res,sql);
   const txid=Number.isSafeInteger(Number(event&&event.data&&event.data.id))?Number(event.data.id):null;
