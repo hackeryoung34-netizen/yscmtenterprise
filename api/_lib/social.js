@@ -126,34 +126,23 @@ async function ensureProfile(user) {
     returning username,bio`;
   return rows[0];
 }
-async function feed(req,res) {
-  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const db=sql();
-  const rows=await db`select p.id,p.body,p.visibility,p.created_at,
-    u.id as author_id,u.name as author_name,u.image as author_image,sp.username,sp.avatar_object_key,
-    (select count(*)::int from public.social_reactions r where r.post_id=p.id) as reaction_count,
-    (select count(*)::int from public.social_comments c where c.post_id=p.id and c.status='published') as comment_count,
-    coalesce((select json_agg(json_build_object('id',m.id,'object_key',m.object_key,'media_type',m.media_type,'content_type',m.content_type,'file_size_bytes',m.file_size_bytes) order by m.created_at) from public.social_post_media m where m.post_id=p.id),'[]'::json) as media,
-    case when ${user?user.id:null}::uuid is null then null else (select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user?user.id:null}::uuid limit 1) end as my_reaction,
-    case when ${user?user.id:null}::uuid is null then false else exists(select 1 from public.social_follows f where f.follower_id=${user?user.id:null}::uuid and f.followed_id=p.user_id) end as is_following
-    from public.social_posts p join social_auth."user" u on u.id=p.user_id
-    join public.social_profiles sp on sp.user_id=u.id
-    where p.status='published'
-      and (p.visibility='public' or (p.visibility='followers' and (
-        p.user_id=${user.id}::uuid
-        or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id)
-      )))
-      and not exists (select 1 from public.social_blocks b where
-        (b.blocker_id=p.user_id and b.blocked_id=${user?user.id:"00000000-0000-0000-0000-000000000000"}::uuid)
-        or (b.blocker_id=${user?user.id:"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=p.user_id))
-    order by p.created_at desc limit 40`;
-  const posts=await Promise.all(rows.map(async row=>{
-    const items=Array.isArray(row.media)?row.media:[];
-    const media=await Promise.all(items.map(async item=>({id:item.id,media_type:item.media_type,content_type:item.content_type,file_size_bytes:item.file_size_bytes,url:await signedMediaUrl(item.object_key)})));
-    return {id:row.id,body:row.body,visibility:row.visibility,created_at:row.created_at,author_id:row.author_id,author_name:row.author_name,author_image:row.author_image,author_avatar_url:await signedMediaUrl(row.avatar_object_key),username:row.username,reaction_count:row.reaction_count,comment_count:row.comment_count,my_reaction:row.my_reaction,is_following:row.is_following,media};
-  }));
-  return send(res,200,{posts});
+async function feed(req,res){
+ if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+ const user=await requireUser(req,res);if(!user)return;const db=sql();
+ const rows=await db`select p.id,p.body,p.visibility,p.created_at,u.id as author_id,u.name as author_name,u.image as author_image,sp.username,sp.avatar_object_key,
+ (select count(*)::int from public.social_reactions r where r.post_id=p.id) as reaction_count,
+ (select count(*)::int from public.social_comments c where c.post_id=p.id and c.status='published') as comment_count,
+ coalesce((select json_agg(json_build_object('id',m.id,'object_key',m.object_key,'media_type',m.media_type,'content_type',m.content_type,'file_size_bytes',m.file_size_bytes) order by m.created_at) from public.social_post_media m where m.post_id=p.id),'[]'::json) as media,
+ (select r.reaction from public.social_reactions r where r.post_id=p.id and r.user_id=${user.id}::uuid limit 1) as my_reaction,
+ exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id) as is_following
+ from public.social_posts p join social_auth."user" u on u.id=p.user_id join public.social_profiles sp on sp.user_id=u.id
+ where p.status='published'
+ and (p.user_id=${user.id}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=p.user_id))
+ and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))
+ and not exists(select 1 from public.social_blocks b where (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id))
+ order by p.created_at desc limit 40`;
+ const posts=await Promise.all(rows.map(async row=>{const items=Array.isArray(row.media)?row.media:[];const media=await Promise.all(items.map(async item=>({id:item.id,media_type:item.media_type,content_type:item.content_type,file_size_bytes:item.file_size_bytes,url:await signedMediaUrl(item.object_key)})));return {id:row.id,body:row.body,visibility:row.visibility,created_at:row.created_at,author_id:row.author_id,author_name:row.author_name,author_image:row.author_image,author_avatar_url:await signedMediaUrl(row.avatar_object_key),username:row.username,reaction_count:row.reaction_count,comment_count:row.comment_count,my_reaction:row.my_reaction,is_following:row.is_following,media};}));
+ return send(res,200,{posts});
 }
 async function me(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
@@ -236,98 +225,41 @@ async function createPost(req,res) {
   await ensureProfile(user);
   return send(res,201,{post:rows[0]});
 }
-async function react(req,res) {
-  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const postId=clean(req.body&&req.body.post_id,36);
-  const kind=clean(req.body&&req.body.reaction,20)||"like";
-  if(!/^[0-9a-f-]{36}$/i.test(postId)||!["like","love","celebrate","support"].includes(kind))return send(res,400,{error:"Invalid reaction."});
-  const db=sql();
-  const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id where p.id=${postId}::uuid and p.status='published'
-    and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))\n    and (p.user_id=${user.id}::uuid or not exists(select 1 from public.social_profiles spx where spx.user_id=p.user_id and spx.is_private=true) or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=p.user_id))`;
-  if(!posts.length)return send(res,404,{error:"Post not found."});
-  const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${posts[0].user_id}::uuid) or (blocker_id=${posts[0].user_id}::uuid and blocked_id=${user.id}::uuid) limit 1`;
-  if(blocked.length)return send(res,403,{error:"You cannot react to this post."});
-  const current=await db`select reaction from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid limit 1`;
-  if(current.length&&current[0].reaction===kind){
-    await db`delete from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid`;
-    return send(res,200,{reacted:false,reaction:null});
-  }
-  await db`insert into public.social_reactions(post_id,user_id,reaction) values(${postId}::uuid,${user.id}::uuid,${kind}) on conflict(post_id,user_id) do update set reaction=excluded.reaction,created_at=now()`;
-  if(posts[0].user_id!==user.id){
-    const labels={like:"liked",love:"loved",celebrate:"celebrated",support:"supported"};
-    await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-       select ${posts[0].user_id}::uuid,${user.id}::uuid,'reaction',${postId}::uuid,${clean(user.name,80)+" "+labels[kind]+" your post."}
-       where coalesce((select reactions from public.social_notification_preferences where user_id=${posts[0].user_id}::uuid),true)`;
-  }
-  return send(res,200,{reacted:true,reaction:kind});
+async function react(req,res){
+ if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+ const user=await requireUser(req,res);if(!user)return;const postId=clean(req.body&&req.body.post_id,36),kind=clean(req.body&&req.body.reaction,20)||"like";
+ if(!/^[0-9a-f-]{36}$/i.test(postId)||!["like","love","celebrate","support"].includes(kind))return send(res,400,{error:"Invalid reaction."});const db=sql();
+ const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id join public.social_profiles sp on sp.user_id=p.user_id
+ where p.id=${postId}::uuid and p.status='published' and (p.user_id=${user.id}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=p.user_id))
+ and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))`;
+ if(!posts.length)return send(res,404,{error:"Post not found."});const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${posts[0].user_id}::uuid) or (blocker_id=${posts[0].user_id}::uuid and blocked_id=${user.id}::uuid) limit 1`;if(blocked.length)return send(res,403,{error:"You cannot react to this post."});
+ const current=await db`select reaction from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid limit 1`;if(current.length&&current[0].reaction===kind){await db`delete from public.social_reactions where post_id=${postId}::uuid and user_id=${user.id}::uuid`;return send(res,200,{reacted:false,reaction:null});}
+ await db`insert into public.social_reactions(post_id,user_id,reaction) values(${postId}::uuid,${user.id}::uuid,${kind}) on conflict(post_id,user_id) do update set reaction=excluded.reaction,created_at=now()`;
+ if(posts[0].user_id!==user.id){const labels={like:"liked",love:"loved",celebrate:"celebrated",support:"supported"};await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) select ${posts[0].user_id}::uuid,${user.id}::uuid,'reaction',${postId}::uuid,${clean(user.name,80)+" "+labels[kind]+" your post."} where coalesce((select reactions from public.social_notification_preferences where user_id=${posts[0].user_id}::uuid),true)`;}
+ return send(res,200,{reacted:true,reaction:kind});
 }
-async function comment(req,res) {
-  const db=sql();
-  if(req.method==="GET"){
-    const viewer=await requireUser(req,res);if(!viewer)return;
-    const postId=clean(req.query&&req.query.post_id,36);
-    if(!/^[0-9a-f-]{36}$/i.test(postId))return send(res,400,{error:"A valid post is required."});
-    const viewerId=viewer.id;
-    const visible=await db`select p.id from public.social_posts p where p.id=${postId}::uuid and p.status='published'
-      and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${viewerId}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${viewerId}::uuid and f.followed_id=p.user_id))))
-      and not exists(select 1 from public.social_blocks b where
-        (b.blocker_id=p.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
-        or (b.blocker_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=p.user_id))`;
-    if(!visible.length)return send(res,404,{error:"Post not found."});
-    const rows=await db`select c.id,c.body,c.created_at,u.id as author_id,u.name as author_name,sp.username,sp.avatar_object_key
-      from public.social_comments c join social_auth."user" u on u.id=c.user_id
-      join public.social_profiles sp on sp.user_id=u.id
-      where c.post_id=${postId}::uuid and c.status='published'
-      and not exists(select 1 from public.social_blocks b where
-        (b.blocker_id=c.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
-        or (b.blocker_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=c.user_id))
-      order by c.created_at asc limit 50`;
-    const comments=await Promise.all(rows.map(async row=>({...row,avatar_url:await signedMediaUrl(row.avatar_object_key)})));
-    return send(res,200,{comments});
-  }
-  if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const postId=clean(req.body&&req.body.post_id,36),body=clean(req.body&&req.body.body,1500);
-  if(!/^[0-9a-f-]{36}$/i.test(postId)||!body)return send(res,400,{error:"A post and comment are required."});
-  const rows=await db`insert into public.social_comments(post_id,user_id,body)
-    select p.id,${user.id}::uuid,${body} from public.social_posts p
-    where p.id=${postId}::uuid and p.status='published'
-      and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))
-      and not exists(select 1 from public.social_blocks b where
-        (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id))
-    returning id,body,created_at`;
-  if(!rows.length)return send(res,404,{error:"Post not found or unavailable."});
-  const owner=await db`select user_id from public.social_posts where id=${postId}::uuid`;
-  if(owner.length&&owner[0].user_id!==user.id)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-     select ${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."}
-     where coalesce((select comments from public.social_notification_preferences where user_id=${owner[0].user_id}::uuid),true)`;
-  return send(res,201,{comment:rows[0]});
-}
-async function connections(req,res) {
-  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
-  const viewer=await requireUser(req,res);if(!viewer)return;
-  const username=clean(req.query&&req.query.username,24).toLowerCase();
-  const type=req.query&&req.query.type==="following"?"following":"followers";
-  if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid profile."});
-  const db=sql();
-  const rows=await db`select sp.user_id from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
-    where sp.username=${username} and u."emailVerified"=true
-      and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) limit 1`;
-  if(!rows.length)return send(res,404,{error:"Profile not found."});
-  const profileId=rows[0].user_id;
-  const people=type==="followers"
-    ? await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
-      join social_auth."user" u on u.id=f.follower_id join public.social_profiles sp on sp.user_id=u.id
-      where f.followed_id=${profileId}::uuid and u."emailVerified"=true
-        and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`
-    : await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
-      join social_auth."user" u on u.id=f.followed_id join public.social_profiles sp on sp.user_id=u.id
-      where f.follower_id=${profileId}::uuid and u."emailVerified"=true
-        and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`;
-  const result=[];
-  for(const person of people)result.push({name:person.name,username:person.username,bio:person.bio,avatar_url:await signedMediaUrl(person.avatar_object_key)});
-  return send(res,200,{type,people:result});
+async function comment(req,res){
+ const db=sql();
+ if(req.method==="GET"){
+  const viewer=await requireUser(req,res);if(!viewer)return;const postId=clean(req.query&&req.query.post_id,36);if(!/^[0-9a-f-]{36}$/i.test(postId))return send(res,400,{error:"A valid post is required."});
+  const visible=await db`select p.id from public.social_posts p join public.social_profiles sp on sp.user_id=p.user_id where p.id=${postId}::uuid and p.status='published'
+   and (p.user_id=${viewer.id}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${viewer.id}::uuid and pf.followed_id=p.user_id))
+   and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${viewer.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${viewer.id}::uuid and f.followed_id=p.user_id))))
+   and not exists(select 1 from public.social_blocks b where (b.blocker_id=p.user_id and b.blocked_id=${viewer.id}::uuid) or (b.blocker_id=${viewer.id}::uuid and b.blocked_id=p.user_id))`;
+  if(!visible.length)return send(res,404,{error:"Post not found."});
+  const rows=await db`select c.id,c.body,c.created_at,u.id as author_id,u.name as author_name,sp.username,sp.avatar_object_key from public.social_comments c join social_auth."user" u on u.id=c.user_id join public.social_profiles sp on sp.user_id=u.id where c.post_id=${postId}::uuid and c.status='published'
+   and not exists(select 1 from public.social_blocks b where (b.blocker_id=c.user_id and b.blocked_id=${viewer.id}::uuid) or (b.blocker_id=${viewer.id}::uuid and b.blocked_id=c.user_id)) order by c.created_at asc limit 50`;
+  const comments=await Promise.all(rows.map(async row=>({...row,avatar_url:await signedMediaUrl(row.avatar_object_key)})));return send(res,200,{comments});
+ }
+ if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
+ const user=await requireUser(req,res);if(!user)return;const postId=clean(req.body&&req.body.post_id,36),body=clean(req.body&&req.body.body,1500);if(!/^[0-9a-f-]{36}$/i.test(postId)||!body)return send(res,400,{error:"A post and comment are required."});
+ const rows=await db`insert into public.social_comments(post_id,user_id,body) select p.id,${user.id}::uuid,${body} from public.social_posts p join public.social_profiles sp on sp.user_id=p.user_id where p.id=${postId}::uuid and p.status='published'
+  and (p.user_id=${user.id}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=p.user_id))
+  and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))
+  and not exists(select 1 from public.social_blocks b where (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id)) returning id,body,created_at`;
+ if(!rows.length)return send(res,404,{error:"Post not found or unavailable."});const owner=await db`select user_id from public.social_posts where id=${postId}::uuid`;
+ if(owner.length&&owner[0].user_id!==user.id)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) select ${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."} where coalesce((select comments from public.social_notification_preferences where user_id=${owner[0].user_id}::uuid),true)`;
+ return send(res,201,{comment:rows[0]});
 }
 async function follow(req,res) {
   const db=sql();
@@ -479,22 +411,19 @@ async function friends(req,res) {
   return send(res,400,{error:"Unknown action."});
 }
 async function discover(req,res){
-  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const q=clean(req.query&&req.query.q,60).replace(/[\\%_]/g," ").replace(/\s+/g," ").trim();
-  if(q.length<2)return send(res,200,{members:[]});
-  const db=sql();
-  const rows=await db`SELECT u.id AS user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,sp.is_private,\n    EXISTS(SELECT 1 FROM public.social_follows f WHERE f.follower_id=${user.id}::uuid AND f.followed_id=u.id) AS is_following,\n    EXISTS(SELECT 1 FROM public.social_follow_requests fr WHERE fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) AS follow_request_pending,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) OR (fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid))) AS already_friends,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) AS request_pending,
-    EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid) AS incoming_request
-    FROM social_auth."user" u JOIN public.social_profiles sp ON sp.user_id=u.id
-    WHERE u."emailVerified"=true AND u.id<>${user.id}::uuid
-      AND (u.name ILIKE ('%'||${q}||'%') OR sp.username ILIKE ('%'||${q}||'%') OR coalesce(sp.bio,'') ILIKE ('%'||${q}||'%'))
-      AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=${user.id}::uuid AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.id}::uuid))
-    ORDER BY sp.username ASC LIMIT 25`;
-  const members=await Promise.all(rows.map(async row=>({user_id:row.user_id,name:row.name,username:row.username,bio:row.bio||"",avatar_url:await signedMediaUrl(row.avatar_object_key),already_friends:row.already_friends,request_pending:row.request_pending,incoming_request:row.incoming_request})));
-  return send(res,200,{members});
+ if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+ const user=await requireUser(req,res);if(!user)return;const q=clean(req.query&&req.query.q,60).replace(/[\\%_]/g," ").replace(/\s+/g," ").trim();if(q.length<2)return send(res,200,{members:[]});const db=sql();
+ const rows=await db`select u.id as user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,sp.is_private,
+ exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=u.id) as is_following,
+ exists(select 1 from public.social_follow_requests fr where fr.requester_id=${user.id}::uuid and fr.recipient_id=u.id) as follow_request_pending,
+ exists(select 1 from public.social_friend_requests fr where fr.status='accepted' and ((fr.requester_id=${user.id}::uuid and fr.recipient_id=u.id) or (fr.requester_id=u.id and fr.recipient_id=${user.id}::uuid))) as already_friends,
+ exists(select 1 from public.social_friend_requests fr where fr.status='pending' and fr.requester_id=${user.id}::uuid and fr.recipient_id=u.id) as request_pending,
+ exists(select 1 from public.social_friend_requests fr where fr.status='pending' and fr.requester_id=u.id and fr.recipient_id=${user.id}::uuid) as incoming_request
+ from social_auth."user" u join public.social_profiles sp on sp.user_id=u.id where u."emailVerified"=true and u.id<>${user.id}::uuid
+ and (u.name ilike ('%'||${q}||'%') or sp.username ilike ('%'||${q}||'%') or (not sp.is_private and coalesce(sp.bio,'') ilike ('%'||${q}||'%')))
+ and not exists(select 1 from public.social_blocks b where (b.blocker_id=${user.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${user.id}::uuid)) order by sp.username asc limit 25`;
+ const members=await Promise.all(rows.map(async row=>({user_id:row.user_id,name:row.name,username:row.username,bio:row.is_private&&!row.is_following?"Private account":(row.bio||""),avatar_url:row.is_private&&!row.is_following?null:await signedMediaUrl(row.avatar_object_key),is_private:row.is_private===true,is_following:row.is_following,follow_request_pending:row.follow_request_pending,already_friends:row.already_friends,request_pending:row.request_pending,incoming_request:row.incoming_request})));
+ return send(res,200,{members});
 }
 async function sessions(req,res){
   const active=await sessionFor(req);
@@ -623,67 +552,29 @@ async function messages(req,res){
 }
 
 
-async function stories(req,res) {
-  const db=sql();
-  if(req.method==="GET"){
-    const viewer=await requireUser(req,res);if(!viewer)return;
-    const viewerId=viewer.id;
-    const rows=await db`select s.id,s.user_id,s.object_key,s.media_type,s.content_type,s.caption,s.visibility,s.created_at,s.expires_at,
-      u.name as author_name,sp.username,sp.avatar_object_key,
-      (select count(*)::int from public.social_story_views v where v.story_id=s.id) as view_count,
-      exists(select 1 from public.social_story_views v where v.story_id=s.id and v.viewer_id=${viewerId}::uuid) as viewed_by_me
-      from public.social_stories s
-      join social_auth."user" u on u.id=s.user_id
-      join public.social_profiles sp on sp.user_id=s.user_id
-      where s.expires_at>now()
-        and (s.user_id=${viewerId}::uuid or s.visibility='public' or
-          (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${viewerId}::uuid and f.followed_id=s.user_id)))
-        and not exists(select 1 from public.social_blocks b where
-          (b.blocker_id=s.user_id and b.blocked_id=${viewerId}::uuid) or
-          (b.blocker_id=${viewerId}::uuid and b.blocked_id=s.user_id))
-      order by s.created_at desc limit 80`;
-    const items=await Promise.all(rows.map(async r=>({
-      id:r.id,user_id:r.user_id,author_name:r.author_name,username:r.username,
-      avatar_url:await signedMediaUrl(r.avatar_object_key),media_type:r.media_type,
-      content_type:r.content_type,url:await signedMediaUrl(r.object_key),caption:r.caption,
-      visibility:r.visibility,created_at:r.created_at,expires_at:r.expires_at,
-      view_count:r.view_count,viewed_by_me:r.viewed_by_me,is_mine:!!viewer&&r.user_id===viewer.id
-    })));
-    return send(res,200,{stories:items});
-  }
-  if(req.method==="POST"){
-    const user=await requireUser(req,res);if(!user)return;
-    const key=clean(req.body&&req.body.object_key,240);
-    const type=clean(req.body&&req.body.content_type,80).toLowerCase();
-    const size=Number(req.body&&req.body.file_size_bytes);
-    const caption=clean(req.body&&req.body.caption,280);
-    const visibility=req.body&&req.body.visibility==="public"?"public":"followers";
-    const rule=MEDIA_TYPES.get(type);
-    if(!rule||!key.startsWith("social/"+user.id+"/story/")||!Number.isSafeInteger(size)||size<1||size>MAX_POST_MEDIA_BYTES)
-      return send(res,400,{error:"Invalid story upload."});
-    try{
-      await checkUploadedObject(key,type,size);
-      await ensureProfile(user);
-      const rows=await db`insert into public.social_stories(user_id,object_key,media_type,content_type,file_size_bytes,caption,visibility)
-        values(${user.id}::uuid,${key},${rule.kind},${type},${size},${caption},${visibility})
-        returning id,created_at,expires_at`;
-      return send(res,201,{story:rows[0]});
-    }catch(error){
-      console.error("[YSCMT story publish]",error.message);
-      return send(res,400,{error:error.message||"Could not publish this story."});
-    }
-  }
-  if(req.method==="DELETE"){
-    const user=await requireUser(req,res);if(!user)return;
-    const id=clean(req.query&&req.query.id,36);
-    if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});
-    const rows=await db`delete from public.social_stories where id=${id}::uuid and user_id=${user.id}::uuid returning object_key`;
-    if(!rows.length)return send(res,404,{error:"Story not found or you do not own it."});
-    try{await mediaStore().send(new DeleteObjectCommand({Bucket:mediaBucket(),Key:rows[0].object_key}));}
-    catch(error){console.error("[YSCMT story delete storage]",error.message);}
-    return send(res,200,{deleted:true});
-  }
-  res.setHeader("Allow","GET, POST, DELETE");return send(res,405,{error:"Method not allowed."});
+async function stories(req,res){
+ const db=sql();
+ if(req.method==="GET"){
+  const viewer=await requireUser(req,res);if(!viewer)return;const viewerId=viewer.id;
+  const rows=await db`select s.id,s.user_id,s.object_key,s.media_type,s.content_type,s.caption,s.visibility,s.created_at,s.expires_at,u.name as author_name,sp.username,sp.avatar_object_key,
+   (select count(*)::int from public.social_story_views v where v.story_id=s.id) as view_count,exists(select 1 from public.social_story_views v where v.story_id=s.id and v.viewer_id=${viewerId}::uuid) as viewed_by_me
+   from public.social_stories s join social_auth."user" u on u.id=s.user_id join public.social_profiles sp on sp.user_id=s.user_id where s.expires_at>now()
+   and (s.user_id=${viewerId}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${viewerId}::uuid and pf.followed_id=s.user_id))
+   and (s.user_id=${viewerId}::uuid or s.visibility='public' or (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${viewerId}::uuid and f.followed_id=s.user_id)))
+   and not exists(select 1 from public.social_blocks b where (b.blocker_id=s.user_id and b.blocked_id=${viewerId}::uuid) or (b.blocker_id=${viewerId}::uuid and b.blocked_id=s.user_id)) order by s.created_at desc limit 80`;
+  const items=await Promise.all(rows.map(async r=>({id:r.id,user_id:r.user_id,author_name:r.author_name,username:r.username,avatar_url:await signedMediaUrl(r.avatar_object_key),media_type:r.media_type,content_type:r.content_type,url:await signedMediaUrl(r.object_key),caption:r.caption,visibility:r.visibility,created_at:r.created_at,expires_at:r.expires_at,view_count:r.view_count,viewed_by_me:r.viewed_by_me,is_mine:r.user_id===viewer.id})));return send(res,200,{stories:items});
+ }
+ if(req.method==="POST"){
+  const user=await requireUser(req,res);if(!user)return;const key=clean(req.body&&req.body.object_key,240),type=clean(req.body&&req.body.content_type,80).toLowerCase(),size=Number(req.body&&req.body.file_size_bytes),caption=clean(req.body&&req.body.caption,280),visibility=req.body&&req.body.visibility==="public"?"public":"followers",rule=MEDIA_TYPES.get(type);
+  if(!rule||!key.startsWith("social/"+user.id+"/story/")||!Number.isSafeInteger(size)||size<1||size>MAX_POST_MEDIA_BYTES)return send(res,400,{error:"Invalid story upload."});
+  try{await checkUploadedObject(key,type,size);await ensureProfile(user);const rows=await db`insert into public.social_stories(user_id,object_key,media_type,content_type,file_size_bytes,caption,visibility) values(${user.id}::uuid,${key},${rule.kind},${type},${size},${caption},${visibility}) returning id,created_at,expires_at`;return send(res,201,{story:rows[0]});}catch(error){console.error("[YSCMT story publish]",error.message);return send(res,400,{error:error.message||"Could not publish this story."});}
+ }
+ if(req.method==="DELETE"){
+  const user=await requireUser(req,res);if(!user)return;const id=clean(req.query&&req.query.id,36);if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});
+  const rows=await db`delete from public.social_stories where id=${id}::uuid and user_id=${user.id}::uuid returning object_key`;if(!rows.length)return send(res,404,{error:"Story not found or you do not own it."});
+  try{await mediaStore().send(new DeleteObjectCommand({Bucket:mediaBucket(),Key:rows[0].object_key}));}catch(error){console.error("[YSCMT story delete storage]",error.message);}return send(res,200,{deleted:true});
+ }
+ res.setHeader("Allow","GET, POST, DELETE");return send(res,405,{error:"Method not allowed."});
 }
 async function cleanupExpiredStories(req,res){
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
@@ -712,21 +603,13 @@ async function cleanupExpiredStories(req,res){
   return send(res,200,{ok:true,checked:expired.length,deleted,failed,remaining_batch:expired.length===100});
 }
 async function storyView(req,res){
-  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const id=clean(req.body&&req.body.story_id,36);
-  if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});
-  const db=sql();
-  const rows=await db`select s.id,s.user_id from public.social_stories s
-    where s.id=${id}::uuid and s.expires_at>now()
-      and (s.user_id=${user.id}::uuid or s.visibility='public' or
-        (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=s.user_id)))
-      and not exists(select 1 from public.social_blocks b where
-        (b.blocker_id=s.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=s.user_id))`;
-  if(!rows.length)return send(res,404,{error:"Story not found."});
-  if(rows[0].user_id!==user.id)await db`insert into public.social_story_views(story_id,viewer_id) values(${id}::uuid,${user.id}::uuid) on conflict(story_id,viewer_id) do nothing`;
-  const counts=await db`select count(*)::int as view_count from public.social_story_views where story_id=${id}::uuid`;
-  return send(res,200,{viewed:true,view_count:counts[0].view_count});
+ if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+ const user=await requireUser(req,res);if(!user)return;const id=clean(req.body&&req.body.story_id,36);if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"A valid story is required."});const db=sql();
+ const rows=await db`select s.id,s.user_id from public.social_stories s join public.social_profiles sp on sp.user_id=s.user_id where s.id=${id}::uuid and s.expires_at>now()
+  and (s.user_id=${user.id}::uuid or not sp.is_private or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=s.user_id))
+  and (s.user_id=${user.id}::uuid or s.visibility='public' or (s.visibility='followers' and exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=s.user_id)))
+  and not exists(select 1 from public.social_blocks b where (b.blocker_id=s.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=s.user_id))`;
+ if(!rows.length)return send(res,404,{error:"Story not found."});if(rows[0].user_id!==user.id)await db`insert into public.social_story_views(story_id,viewer_id) values(${id}::uuid,${user.id}::uuid) on conflict(story_id,viewer_id) do nothing`;const counts=await db`select count(*)::int as view_count from public.social_story_views where story_id=${id}::uuid`;return send(res,200,{viewed:true,view_count:counts[0].view_count});
 }
 async function authHandler(req,res) {
   const [{auth},{toNodeHandler}]=await Promise.all([import("./social-auth.mjs"),import("better-auth/node")]);
