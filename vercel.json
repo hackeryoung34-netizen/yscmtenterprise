@@ -290,11 +290,11 @@
     },
     {
       "source": "/api/paystack/transfers/approval/live",
-      "destination": "/api/revenue?route=social&action=paystack-transfer-approval-live"
+      "destination": "/api/revenue?route=social&action=paystack-approval-live"
     },
     {
       "source": "/api/paystack/transfers/approval/test",
-      "destination": "/api/revenue?route=social&action=paystack-transfer-approval-test"
+      "destination": "/api/revenue?route=social&action=paystack-approval-test"
     }
   ],
   "crons": [
