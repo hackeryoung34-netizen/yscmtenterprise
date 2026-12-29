@@ -1,5 +1,5 @@
 const { neon } = require("@neondatabase/serverless");
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHmac, timingSafeEqual } = require("node:crypto");
 const { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, PutBucketCorsCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 let sqlClient;
@@ -860,6 +860,82 @@ async function creatorMonetizationAdmin(req,res) {
 }
 
 
+async function paystackTransferWebhook(req,res) {
+  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  const raw=req._yscmtRawBody;
+  if(!Buffer.isBuffer(raw)||!raw.length)return send(res,400,{error:"Invalid webhook body."});
+  const modern=String(req.headers["paystack-signature"]||"");
+  const legacy=String(req.headers["x-paystack-signature"]||"");
+  let verified=false;
+  const signingSecret=process.env.PAYSTACK_WEBHOOK_SECRET||"";
+  if(modern&&signingSecret.startsWith("whsec_")){
+    const parts=modern.split(",").map(part=>part.trim());
+    const timestamp=parts.find(part=>part.startsWith("t="))?.slice(2)||"";
+    const seconds=Number(timestamp);
+    const signatures=parts.filter(part=>part.startsWith("v1=")).map(part=>part.slice(3).split(":").pop());
+    if(/^\d+$/.test(timestamp)&&Number.isSafeInteger(seconds)&&Math.abs(Date.now()/1000-seconds)<=300){
+      const expected=createHmac("sha512",signingSecret).update(timestamp+".").update(raw).digest();
+      verified=signatures.some(value=>{
+        if(!/^[a-f0-9]{128}$/i.test(value))return false;
+        const candidate=Buffer.from(value,"hex");
+        return candidate.length===expected.length&&timingSafeEqual(candidate,expected);
+      });
+    }
+  }else if(legacy){
+    const secret=process.env.PAYSTACK_SECRET_KEY||"";
+    if((secret.startsWith("sk_live_")||secret.startsWith("sk_test_"))&&/^[a-f0-9]{128}$/i.test(legacy)){
+      const expected=createHmac("sha512",secret).update(raw).digest();
+      const candidate=Buffer.from(legacy,"hex");
+      verified=candidate.length===expected.length&&timingSafeEqual(candidate,expected);
+    }
+  }
+  if(!verified)return send(res,401,{error:"Invalid Paystack webhook signature."});
+  let event;
+  try{event=JSON.parse(raw.toString("utf8"));}catch{return send(res,400,{error:"Invalid webhook JSON."});}
+  const eventType=clean(event&&event.event,40);
+  if(!["transfer.success","transfer.failed","transfer.reversed"].includes(eventType))return send(res,200,{received:true});
+  const data=event&&event.data&&typeof event.data==="object"?event.data:{};
+  const reference=clean(data.reference,50),transferCode=clean(data.transfer_code,80);
+  const amount=Number(data.amount),transferId=Number(data.id);
+  const currency=clean(data.currency,3).toUpperCase();
+  if(data.domain!=="live"||data.source!=="balance"||currency!=="NGN"||
+     !/^[a-z0-9_-]{16,50}$/i.test(reference)||!Number.isSafeInteger(amount)||amount<1||
+     !/^TRF_[A-Za-z0-9]+$/.test(transferCode)||!Number.isSafeInteger(transferId)||transferId<1){
+    return send(res,400,{error:"Paystack transfer event could not be verified."});
+  }
+  const expectedStatus=eventType==="transfer.success"?"success":eventType==="transfer.failed"?"failed":"reversed";
+  if(clean(data.status,20).toLowerCase()!==expectedStatus)return send(res,400,{error:"Paystack transfer status did not match the event."});
+  try{
+    const db=sql();
+    const failure=eventType==="transfer.failed"?clean(data.failures&&data.failures.message||data.reason||"Transfer failed",300):null;
+    await db`with received as (
+      insert into public.social_creator_transfer_events(event_key,event_type,payout_reference,transfer_id,transfer_code,amount_minor,currency)
+      values(${eventType+":"+transferId},${eventType},${reference},${transferId},${transferCode},${amount},'NGN')
+      on conflict(event_key) do nothing returning event_key
+    )
+    update public.social_creator_payouts p set
+      status=case when ${eventType}='transfer.success' then 'paid' when ${eventType}='transfer.reversed' then 'cancelled' else p.status end,
+      processed_at=case when ${eventType} in ('transfer.success','transfer.reversed') then coalesce(p.processed_at,now()) else p.processed_at end,
+      transfer_code=coalesce(p.transfer_code,${transferCode}),
+      transfer_id=coalesce(p.transfer_id,${transferId}),
+      transfer_status=${expectedStatus},
+      transfer_updated_at=now(),
+      transfer_failure_reason=${failure}
+    from received
+    where p.payout_reference=${reference}
+      and p.amount_minor=${amount}
+      and p.currency='NGN'
+      and p.transfer_initiated_at is not null
+      and (p.transfer_code is null or p.transfer_code=${transferCode})
+      and (p.transfer_id is null or p.transfer_id=${transferId})
+    returning p.id`;
+    return send(res,200,{received:true});
+  }catch(error){
+    console.error("[YSCMT Paystack transfer webhook]",error&&error.message?error.message:"Webhook processing failed");
+    return send(res,503,{error:"Webhook processing is temporarily unavailable."});
+  }
+}
+
 async function paystackTransferApproval(req,res,expectedDomain) {
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
@@ -919,6 +995,7 @@ async function handler(req,res,action) {
     if(action==="notifications")return await notifications(req,res);
     if(action==="creator-monetization")return await creatorMonetization(req,res);
     if(action==="creator-monetization-admin")return await creatorMonetizationAdmin(req,res);
+    if(action==="paystack-transfer-webhook")return await paystackTransferWebhook(req,res);
     if(action==="paystack-approval-live")return await paystackTransferApproval(req,res,"live");
     if(action==="paystack-approval-test")return await paystackTransferApproval(req,res,"test");
     if(action==="messages")return await messages(req,res);
