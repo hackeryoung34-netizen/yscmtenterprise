@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/caller", "destination": "/index.html" },
+    { "source": "/caller/", "destination": "/index.html" },
+    { "source": "/caller/(.*)", "destination": "/$1" }
+  ]
+}
