@@ -1,4 +1,4 @@
-const { createHmac, timingSafeEqual } = require("node:crypto");
+const { createHmac } = require("node:crypto");
 
 const CONTEXT_TTL_SECONDS = 60;
 
