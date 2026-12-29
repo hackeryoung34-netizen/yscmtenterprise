@@ -63,3 +63,26 @@ The `caller_route_config` table contains Nigeria (NG) and Morocco (MA). Both rou
 - No existing Paystack webhook/key/setting changed.
 - No Twilio credential, number or Geo Permission changed.
 - No live calls, top-ups, refunds or payouts enabled.
+
+
+## Additional database privilege audit (2026-12-29)
+
+A read-only catalog audit found that the existing `caller_app` role is not suitable as a production runtime identity:
+
+- It has LOGIN, CREATEDB, CREATEROLE and BYPASSRLS attributes.
+- It is a member of `neon_superuser`.
+- It owns all 13 CALLER application tables and has broad table privileges, including DELETE, TRUNCATE, TRIGGER and UPDATE.
+- It has CREATE on the public schema.
+
+This is a development-branch finding only. No role attributes, memberships, grants, ownership, passwords or database records were changed during this audit. Do not put a connection string for this role into Vercel or any production runtime.
+
+### Required remediation before runtime connection
+
+1. Preserve a controlled owner/migration identity that is never used by the application.
+2. Provision a separate CALLER runtime login with no superuser, createdb, createrole, bypass-RLS, schema-create, ownership or Neon administrative membership.
+3. Transfer application table ownership to a controlled non-runtime owner, then grant the runtime role only the exact SELECT/INSERT/UPDATE permissions required by each API path; do not grant DELETE, TRUNCATE, TRIGGER, REFERENCES or schema CREATE by default.
+4. Use transaction-scoped account context and enforce tenant ownership in every query or a tested database policy. Do not rely on client-supplied account IDs.
+5. Store the new runtime secret only in the CALLER-specific Vercel environment scope after the permission model is tested. Never reuse the existing `caller_app` credential.
+6. Re-test the bootstrap, wallet and quote endpoints under the restricted role, including negative cross-account tests.
+
+The branch comparison also shows `feature/caller-backend-integration` is 38 commits ahead and 1 commit behind `main` (diverged). Do not merge or deploy until the one-commit divergence is reviewed and reconciled without overwriting unrelated main-branch work.
