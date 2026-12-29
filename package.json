@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/build-check.js",
+    "build": "node scripts/build-check.js && node scripts/build-caller-web.js",
     "check": "node scripts/build-check.js",
     "test:revenue-services": "node scripts/test-revenue-services.js"
   },
