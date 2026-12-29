@@ -5,6 +5,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Platform,
   View,
 } from "react-native";
 import { getCallerAuth } from "./auth-client";
@@ -120,6 +121,16 @@ export function AuthPanel() {
       setBusy(false);
     }
   };
+
+  if (Platform.OS !== "web") {
+    return (
+      <View style={styles.card}>
+        <Text style={styles.eyebrow}>SECURE YSCMT CALLER ACCOUNT</Text>
+        <Text style={styles.heading}>Mobile sign-in is being prepared</Text>
+        <Text style={styles.footnote}>Email sign-in is currently available only on the web build. Native secure session storage must be connected before enabling sign-in in the iOS or Android app.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.card}>
