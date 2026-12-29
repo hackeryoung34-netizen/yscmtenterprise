@@ -748,6 +748,35 @@ async function creatorMonetizationAdmin(req,res) {
   res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});
 }
 
+
+async function paystackTransferApproval(req,res,expectedDomain) {
+  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
+  const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
+  const reference=clean(body.reference,50);
+  const amount=Number(body.amount);
+  const currency=clean(body.currency,3).toUpperCase();
+  const source=clean(body.source,20);
+  const domain=clean(body.domain,20).toLowerCase();
+  if(!/^[a-z0-9_-]{16,50}$/i.test(reference)||!Number.isSafeInteger(amount)||amount<1||
+     currency!=="NGN"||source!=="balance"||domain!==expectedDomain){
+    return send(res,400,{error:"Transfer request could not be verified."});
+  }
+  try{
+    const db=sql();
+    const approved=await db`select id from public.social_creator_payouts
+      where payout_reference=${reference}
+        and amount_minor=${amount}
+        and currency='NGN'
+        and status='approved'
+      limit 1`;
+    if(!approved.length)return send(res,400,{error:"Transfer request is not an approved YSCMT creator payout."});
+    return send(res,200,{approved:true});
+  }catch(error){
+    console.error("[YSCMT Paystack transfer approval]",error&&error.message?error.message:"Approval check failed");
+    return send(res,400,{error:"Transfer request could not be verified."});
+  }
+}
+
 async function handler(req,res,action) {
   try {
     if(action==="auth")return await authHandler(req,res);
@@ -774,6 +803,8 @@ async function handler(req,res,action) {
     if(action==="notifications")return await notifications(req,res);
     if(action==="creator-monetization")return await creatorMonetization(req,res);
     if(action==="creator-monetization-admin")return await creatorMonetizationAdmin(req,res);
+    if(action==="paystack-transfer-approval-live")return await paystackTransferApproval(req,res,"live");
+    if(action==="paystack-transfer-approval-test")return await paystackTransferApproval(req,res,"test");
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
