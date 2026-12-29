@@ -86,3 +86,8 @@ This is a development-branch finding only. No role attributes, memberships, gran
 6. Re-test the bootstrap, wallet and quote endpoints under the restricted role, including negative cross-account tests.
 
 The branch comparison also shows `feature/caller-backend-integration` is 38 commits ahead and 1 commit behind `main` (diverged). Do not merge or deploy until the one-commit divergence is reviewed and reconciled without overwriting unrelated main-branch work.
+
+
+### Main-branch divergence review
+
+The single commit present on `main` but not on this feature branch changes `api/_lib/social.js` (two lines in the followers/following listing). The newer `main` version includes private-profile visibility checks and suppresses private profile details for viewers who are not allowed to see them. The feature branch still has the older behavior. This is an unrelated Social privacy/security fix and must be preserved during reconciliation. No Social code was changed as part of this CALLER task; do not merge this branch as-is.
