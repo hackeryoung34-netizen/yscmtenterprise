@@ -8,7 +8,7 @@ async function getVerifier() {
 }
 async function requireCallerIdentity(req) {
   const header = req.headers && req.headers.authorization;
-  if (typeof header !== "string" || !/^Bearer [^\\s]+$/i.test(header)) {
+  if (typeof header !== "string" || !/^Bearer [^\s]+$/i.test(header)) {
     const error = new Error("Authentication required.");
     error.statusCode = 401;
     throw error;
