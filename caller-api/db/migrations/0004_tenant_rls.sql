@@ -58,11 +58,14 @@ CREATE POLICY caller_auth_identity_insert_self ON public.caller_auth_identities
 
 CREATE POLICY caller_ledger_accounts_select_wallet ON public.caller_ledger_accounts
   FOR SELECT TO caller_runtime
-  USING (id IN (
-    SELECT w.liability_ledger_account_id
-    FROM public.caller_wallet_accounts w
-    WHERE w.owner_account_id = NULLIF(current_setting('app.caller_account_id', true), '')::uuid
-  ));
+  USING (
+    account_code = 'WALLET:' || NULLIF(current_setting('app.caller_account_id', true), '')
+    OR id IN (
+      SELECT w.liability_ledger_account_id
+      FROM public.caller_wallet_accounts w
+      WHERE w.owner_account_id = NULLIF(current_setting('app.caller_account_id', true), '')::uuid
+    )
+  );
 
 CREATE POLICY caller_ledger_accounts_insert_wallet_liability ON public.caller_ledger_accounts
   FOR INSERT TO caller_runtime
