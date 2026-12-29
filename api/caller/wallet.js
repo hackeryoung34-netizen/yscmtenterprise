@@ -7,11 +7,36 @@ module.exports = async function callerWallet(req, res) {
     return sendJson(res, 405, { error: "Method not allowed." });
   }
 
+  let client;
   try {
     const identity = await requireCallerIdentity(req);
     const issuer = new URL(process.env.NEON_AUTH_BASE_URL).origin;
     const pool = getCallerPool();
-    const result = await pool.query(
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    // Resolve account from the verified issuer+subject pair before setting row scope.
+    await client.query("SELECT set_config('app.caller_issuer', $1, true)", [issuer]);
+    await client.query("SELECT set_config('app.caller_subject', $1, true)", [identity.userId]);
+    const identityResult = await client.query(
+      `SELECT account_id
+         FROM caller_auth_identities
+        WHERE issuer = $1 AND subject = $2
+        LIMIT 1`,
+      [issuer, identity.userId]
+    );
+
+    if (!identityResult.rows[0]) {
+      await client.query("ROLLBACK");
+      return sendJson(res, 404, { error: "CALLER wallet is not initialized." });
+    }
+
+    await client.query(
+      "SELECT set_config('app.caller_account_id', $1, true)",
+      [identityResult.rows[0].account_id]
+    );
+
+    const result = await client.query(
       `SELECT w.id AS wallet_id,
               w.currency,
               COALESCE((
@@ -26,13 +51,13 @@ module.exports = async function callerWallet(req, res) {
                  WHERE c.wallet_id = w.id
                    AND c.status IN ('requested','queued','ringing','in_progress')
               ), 0)::bigint AS active_reserved_minor
-         FROM caller_auth_identities i
-         JOIN caller_wallet_accounts w ON w.owner_account_id = i.account_id
-        WHERE i.issuer = $1 AND i.subject = $2 AND w.status = 'active'
+         FROM caller_wallet_accounts w
+        WHERE w.owner_account_id = $1 AND w.status = 'active'
         LIMIT 1`,
-      [issuer, identity.userId]
+      [identityResult.rows[0].account_id]
     );
 
+    await client.query("COMMIT");
     if (!result.rows[0]) {
       return sendJson(res, 404, { error: "CALLER wallet is not initialized." });
     }
@@ -44,7 +69,12 @@ module.exports = async function callerWallet(req, res) {
       reservedMinor: Number(row.active_reserved_minor)
     });
   } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch {}
+    }
     const status = error.statusCode || (error.code === "CALLER_DATABASE_NOT_CONFIGURED" ? 503 : 503);
     return sendJson(res, status, { error: status === 401 ? error.message : "CALLER wallet service is temporarily unavailable." });
+  } finally {
+    if (client) client.release();
   }
 };
