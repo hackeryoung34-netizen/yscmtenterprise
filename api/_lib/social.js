@@ -175,7 +175,8 @@ async function profile(req,res) {
       (select count(*)::int from public.social_follows f where f.followed_id=u.id) as followers,
       (select count(*)::int from public.social_follows f where f.follower_id=u.id) as following
       from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
-      where sp.username=${username} and u."emailVerified"=true limit 1`;
+      where sp.username=${username} and u."emailVerified"=true
+      and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) limit 1`;
     if(!rows.length)return send(res,404,{error:"Profile not found."});
     const p=rows[0];
     return send(res,200,{profile:{id:p.id,name:p.name,image:p.image,username:p.username,bio:p.bio,created_at:p.created_at,followers:p.followers,following:p.following,avatar_url:await signedMediaUrl(p.avatar_object_key),cover_url:await signedMediaUrl(p.cover_object_key)}});
@@ -210,7 +211,7 @@ async function createPost(req,res) {
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
   const body=clean(req.body&&req.body.body,5000);
-  const visibility=req.body&&req.body.visibility==="followers"?"followers":"public";
+  const visibility=req.body&&req.body.visibility==="public"?"public":"followers";
   const media=Array.isArray(req.body&&req.body.media)?req.body.media:[];
   if(!body&&!media.length)return send(res,400,{error:"Write something or attach a photo/video before publishing."});
   if(media.length>4)return send(res,400,{error:"You can attach up to four files per post."});
@@ -307,16 +308,19 @@ async function connections(req,res) {
   if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid profile."});
   const db=sql();
   const rows=await db`select sp.user_id from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
-    where sp.username=${username} and u."emailVerified"=true limit 1`;
+    where sp.username=${username} and u."emailVerified"=true
+      and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) limit 1`;
   if(!rows.length)return send(res,404,{error:"Profile not found."});
   const profileId=rows[0].user_id;
   const people=type==="followers"
     ? await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
       join social_auth."user" u on u.id=f.follower_id join public.social_profiles sp on sp.user_id=u.id
-      where f.followed_id=${profileId}::uuid and u."emailVerified"=true order by f.created_at desc limit 100`
+      where f.followed_id=${profileId}::uuid and u."emailVerified"=true
+        and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`
     : await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f
       join social_auth."user" u on u.id=f.followed_id join public.social_profiles sp on sp.user_id=u.id
-      where f.follower_id=${profileId}::uuid and u."emailVerified"=true order by f.created_at desc limit 100`;
+      where f.follower_id=${profileId}::uuid and u."emailVerified"=true
+        and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`;
   const result=[];
   for(const person of people)result.push({name:person.name,username:person.username,bio:person.bio,avatar_url:await signedMediaUrl(person.avatar_object_key)});
   return send(res,200,{type,people:result});
@@ -387,13 +391,16 @@ async function friends(req,res) {
     const friendsList=await db`SELECT fr.id,CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END AS user_id,u.name,sp.username,fr.updated_at
       FROM public.social_friend_requests fr JOIN social_auth."user" u ON u.id=CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END
       JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.status='accepted' AND (fr.requester_id=${user.id}::uuid OR fr.recipient_id=${user.id}::uuid) ORDER BY fr.updated_at DESC LIMIT 200`;
+      WHERE fr.status='accepted' AND (fr.requester_id=${user.id}::uuid OR fr.recipient_id=${user.id}::uuid)
+        AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=${user.id}::uuid AND b.blocked_id=CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END) OR (b.blocker_id=CASE WHEN fr.requester_id=${user.id}::uuid THEN fr.recipient_id ELSE fr.requester_id END AND b.blocked_id=${user.id}::uuid)) ORDER BY fr.updated_at DESC LIMIT 200`;
     const incoming=await db`SELECT fr.id,fr.requester_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
       JOIN social_auth."user" u ON u.id=fr.requester_id JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.recipient_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100`;
+      WHERE fr.recipient_id=${user.id}::uuid AND fr.status='pending'
+        AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=${user.id}::uuid AND b.blocked_id=fr.requester_id) OR (b.blocker_id=fr.requester_id AND b.blocked_id=${user.id}::uuid)) ORDER BY fr.created_at DESC LIMIT 100`;
     const outgoing=await db`SELECT fr.id,fr.recipient_id AS user_id,u.name,sp.username,fr.created_at FROM public.social_friend_requests fr
       JOIN social_auth."user" u ON u.id=fr.recipient_id JOIN public.social_profiles sp ON sp.user_id=u.id
-      WHERE fr.requester_id=${user.id}::uuid AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 100`;
+      WHERE fr.requester_id=${user.id}::uuid AND fr.status='pending'
+        AND NOT EXISTS(SELECT 1 FROM public.social_blocks b WHERE (b.blocker_id=${user.id}::uuid AND b.blocked_id=fr.recipient_id) OR (b.blocker_id=fr.recipient_id AND b.blocked_id=${user.id}::uuid)) ORDER BY fr.created_at DESC LIMIT 100`;
     return send(res,200,{friends:friendsList,incoming,outgoing});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
@@ -420,6 +427,12 @@ async function friends(req,res) {
   if(["accept","decline"].includes(action)){
     if(!/^[0-9a-f-]{36}$/i.test(requestId))return send(res,400,{error:"Invalid request."});
     const status=action==="accept"?"accepted":"declined";
+    if(action==="accept"){
+      const pending=await db`SELECT requester_id FROM public.social_friend_requests WHERE id=${requestId}::uuid AND recipient_id=${user.id}::uuid AND status='pending'`;
+      if(!pending.length)return send(res,404,{error:"Pending request not found."});
+      const blocked=await db`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${pending[0].requester_id}::uuid) OR (blocker_id=${pending[0].requester_id}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1`;
+      if(blocked.length)return send(res,403,{error:"This friend request is unavailable."});
+    }
     const rows=await db`UPDATE public.social_friend_requests SET status=${status},updated_at=now() WHERE id=${requestId}::uuid AND recipient_id=${user.id}::uuid AND status='pending' RETURNING requester_id`;
     if(!rows.length)return send(res,404,{error:"Pending request not found."});
     if(action==="accept")await db`INSERT INTO public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
@@ -528,11 +541,14 @@ async function messages(req,res){
       if(!/^[0-9a-f-]{36}$/i.test(cid))return send(res,400,{error:"Invalid conversation."});
       const member=await db`SELECT 1 FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id=${user.id}::uuid`;
       if(!member.length)return send(res,404,{error:"Conversation not found."});
+      const peer=await db`SELECT user_id FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id<>${user.id}::uuid LIMIT 1`;
+      if(!peer.length)return send(res,404,{error:"Conversation not found."});
+      const blocked=await db`SELECT 1 FROM public.social_blocks WHERE (blocker_id=${user.id}::uuid AND blocked_id=${peer[0].user_id}::uuid) OR (blocker_id=${peer[0].user_id}::uuid AND blocked_id=${user.id}::uuid) LIMIT 1`;
+      if(blocked.length)return send(res,404,{error:"Conversation not found."});
       const rows=await db`SELECT m.id,m.sender_id,m.sender_id=${user.id}::uuid AS is_mine,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
         JOIN social_auth."user" u ON u.id=m.sender_id WHERE m.conversation_id=${cid}::uuid ORDER BY m.created_at ASC LIMIT 200`;
       await db`UPDATE public.social_messages SET read_at=now() WHERE conversation_id=${cid}::uuid AND sender_id<>${user.id}::uuid AND read_at IS NULL`;
-      const peer=await db`SELECT user_id FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id<>${user.id}::uuid LIMIT 1`;
-      return send(res,200,{messages:rows,other_user_id:peer[0]?.user_id||null});
+      return send(res,200,{messages:rows,other_user_id:peer[0].user_id});
     }
     const rows=await db`SELECT c.id AS conversation_id,c.updated_at,
       (SELECT u.name FROM public.social_conversation_members cm JOIN social_auth."user" u ON u.id=cm.user_id WHERE cm.conversation_id=c.id AND cm.user_id<>${user.id}::uuid LIMIT 1) AS other_name,
@@ -540,6 +556,7 @@ async function messages(req,res){
       (SELECT m.body FROM public.social_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
       (SELECT count(*)::int FROM public.social_messages m WHERE m.conversation_id=c.id AND m.sender_id<>${user.id}::uuid AND m.read_at IS NULL) AS unread_count
       FROM public.social_conversations c JOIN public.social_conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=${user.id}::uuid
+      WHERE NOT EXISTS(SELECT 1 FROM public.social_conversation_members peer JOIN public.social_blocks b ON (b.blocker_id=${user.id}::uuid AND b.blocked_id=peer.user_id) OR (b.blocker_id=peer.user_id AND b.blocked_id=${user.id}::uuid) WHERE peer.conversation_id=c.id AND peer.user_id<>${user.id}::uuid)
       ORDER BY c.updated_at DESC LIMIT 100`;
     return send(res,200,{conversations:rows});
   }
@@ -604,7 +621,7 @@ async function stories(req,res) {
     const type=clean(req.body&&req.body.content_type,80).toLowerCase();
     const size=Number(req.body&&req.body.file_size_bytes);
     const caption=clean(req.body&&req.body.caption,280);
-    const visibility=req.body&&req.body.visibility==="followers"?"followers":"public";
+    const visibility=req.body&&req.body.visibility==="public"?"public":"followers";
     const rule=MEDIA_TYPES.get(type);
     if(!rule||!key.startsWith("social/"+user.id+"/story/")||!Number.isSafeInteger(size)||size<1||size>MAX_POST_MEDIA_BYTES)
       return send(res,400,{error:"Invalid story upload."});
