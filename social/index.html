@@ -217,6 +217,13 @@ html.auth-pending .wrap{display:block!important;max-width:520px!important;margin
 html.auth-pending .wrap>section{display:block!important}
 html.auth-pending .wrap>section>:not(#account){display:none!important}
 html.auth-pending #account{display:block!important;visibility:visible!important}
+</style><style>
+/* Guest state must override later mobile navigation display rules. */
+body.guest-mode .top .nav,
+body.guest-mode .top .menuicon,
+body.guest-mode .mobilebar{display:none!important}
+body.guest-mode .topin{justify-content:center!important}
+body.guest-mode .brand{margin:0 auto!important}
 </style></head>
 <body><header class="top"><div class="topin"><a class="menuicon" href="/social/settings.html" aria-label="Settings" title="Settings">☰</a><a class="brand" href="/social/" aria-label="YSCMT home">YSCMT</a><nav class="nav"><a href="/social/#composer" aria-label="Create post" title="Create post">＋</a><a href="/social/connections.html" aria-label="Search people" title="Search people">⌕</a><a href="/social/connections.html" aria-label="Messages" title="Messages">✉</a><a class="header-auth" id="openAuth" href="#account">Sign in</a></nav></div></header>
 <main class="wrap"><aside class="panel side"><strong>Community</strong><a class="active" href="#feed">⌂ Home Feed</a><a href="/social/settings.html">◉ My Account</a><a href="/social/monetization.html">✦ Creator earnings</a><a class="notification-link" href="/social/notifications.html"><svg class="notification-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg> Notifications <span class="notification-badge" data-notification-badge hidden></span></a><a href="#rules">◇ Community Rules</a><a href="/social/connections.html">👥 Friends & Messenger</a></aside>
