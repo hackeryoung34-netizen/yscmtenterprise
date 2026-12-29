@@ -22,15 +22,28 @@ DECLARE
   target_journal_id uuid;
   journal_status text;
 BEGIN
-  target_journal_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
-  SELECT status INTO journal_status
-    FROM caller_ledger_journals
-   WHERE id = target_journal_id
-   FOR KEY SHARE;
-  IF journal_status = 'posted' THEN
-    RAISE EXCEPTION 'Entries in posted ledger journals are immutable';
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN
+    SELECT status INTO journal_status
+      FROM caller_ledger_journals
+     WHERE id = OLD.journal_id
+     FOR KEY SHARE;
+    IF journal_status = 'posted' THEN
+      RAISE EXCEPTION 'Entries in posted ledger journals are immutable';
+    END IF;
   END IF;
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    SELECT status INTO journal_status
+      FROM caller_ledger_journals
+     WHERE id = NEW.journal_id
+     FOR KEY SHARE;
+    IF journal_status = 'posted' THEN
+      RAISE EXCEPTION 'Entries in posted ledger journals are immutable';
+    END IF;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
 END;
 $$;
 
