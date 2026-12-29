@@ -124,3 +124,22 @@ Verified effective permissions for `caller_runtime`:
 - A real SELECT under the runtime role on an allowed table succeeded; SELECT on `caller_payment_transactions` was denied by PostgreSQL as expected. Catalog privilege checks confirmed the exact grant set.
 
 The SELECT grant on `caller_ledger_accounts` is required for the bootstrap INSERT ... RETURNING id path. This role is still not ready to be configured in Vercel: table ownership remains with the elevated legacy `caller_app` role, RLS/tenant isolation has not yet been completed, and endpoint integration tests under the new role are pending. Do not expose this database through a browser Data API. The generated password was not committed to GitHub or printed in this status document. No Vercel environment variables were changed and no deployment was triggered.
+
+
+### Tenant-isolation readiness review (2026-12-29)
+
+A read-only schema/API review was completed after provisioning `caller_runtime`:
+
+- All 13 application tables are still owned by `caller_app`; RLS is disabled and there are no policies on any table.
+- `caller_runtime` has the verified narrow grants recorded above, but its SELECT access is not yet row-filtered by account. In particular, it can read rows from `caller_calls` and other granted tables if a future query omits its ownership predicate.
+- Current account bootstrap maps the verified JWT `issuer + subject` to an internal account and uses a transaction-scoped advisory lock. Wallet reads join through that identity mapping. This is useful application-level filtering, but it is not a database tenant-isolation boundary.
+- Do not add the runtime connection string to Vercel or use this role for customer-facing traffic until RLS/tenant isolation is designed, enabled and negatively tested.
+- A safe RLS design must account for the multi-table ownership graph: account identity, wallet ownership, call ownership, ledger-entry wallet attribution, and shared ledger journals/accounts. It must establish a trusted per-transaction account context and ensure a caller cannot choose another account ID. Policies must not accidentally block the account-bootstrap transaction or leak cross-account ledger/call rows.
+- No RLS policy, ownership transfer, grants change, or data mutation was made in this review. These changes are intentionally held for a separate migration plan and explicit approval.
+
+### Next gated work
+
+1. Design a transaction-scoped tenant context and RLS policies for each account-owned table, including ledger/call joins; include negative tests that attempt to read another account's rows.
+2. Decide whether to transfer application table ownership to a dedicated NOLOGIN owner role; preserve the existing elevated owner only for controlled migrations, never runtime.
+3. Run the bootstrap, wallet, and quote integration tests using `caller_runtime` after policies are applied.
+4. Only after those checks, consider a CALLER-only Vercel environment variable and controlled deployment. No deployment is authorized by this status update.
