@@ -1,0 +1,16 @@
+{
+  "name": "@yscmt/caller-api-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated YSCMT CALLER API security and domain modules.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "jose": "^6.1.0"
+  }
+}
