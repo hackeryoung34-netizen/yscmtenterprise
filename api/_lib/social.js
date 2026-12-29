@@ -261,6 +261,22 @@ async function comment(req,res){
  if(owner.length&&owner[0].user_id!==user.id)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message) select ${owner[0].user_id}::uuid,${user.id}::uuid,'comment',${postId}::uuid,${clean(user.name,80)+" commented on your post."} where coalesce((select comments from public.social_notification_preferences where user_id=${owner[0].user_id}::uuid),true)`;
  return send(res,201,{comment:rows[0]});
 }
+async function connections(req,res){
+ if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+ const viewer=await requireUser(req,res);if(!viewer)return;
+ const username=clean(req.query&&req.query.username,24).toLowerCase(),type=req.query&&req.query.type==="following"?"following":"followers";
+ if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid profile."});
+ const db=sql();
+ const rows=await db`select sp.user_id,sp.is_private,exists(select 1 from public.social_follows f where f.follower_id=${viewer.id}::uuid and f.followed_id=sp.user_id) as is_following
+ from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id where sp.username=${username} and u."emailVerified"=true
+ and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) limit 1`;
+ if(!rows.length)return send(res,404,{error:"Profile not found."});
+ const profileId=rows[0].user_id;
+ if(rows[0].is_private&&profileId!==viewer.id&&!rows[0].is_following)return send(res,403,{error:"This account's connections are private."});
+ const people=type==="followers"?await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f join social_auth."user" u on u.id=f.follower_id join public.social_profiles sp on sp.user_id=u.id where f.followed_id=${profileId}::uuid and u."emailVerified"=true and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`:await db`select u.name,sp.username,sp.bio,sp.avatar_object_key from public.social_follows f join social_auth."user" u on u.id=f.followed_id join public.social_profiles sp on sp.user_id=u.id where f.follower_id=${profileId}::uuid and u."emailVerified"=true and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) order by f.created_at desc limit 100`;
+ const result=[];for(const person of people)result.push({name:person.name,username:person.username,bio:person.bio,avatar_url:await signedMediaUrl(person.avatar_object_key)});
+ return send(res,200,{type,people:result});
+}
 async function follow(req,res) {
   const db=sql();
   const user=await requireUser(req,res);if(!user)return;
