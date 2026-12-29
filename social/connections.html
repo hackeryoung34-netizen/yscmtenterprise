@@ -40,7 +40,7 @@ async function openThread(id,quiet=false){
  const d=await api("/api/social/messages?conversation_id="+encodeURIComponent(id));
  if(requestVersion!==threadRequestVersion||activeConversationId!==id)return;
  el("thread").dataset.conversationId=id;
- el("thread").innerHTML='<h3>Conversation</h3><div class="message-list" aria-live="polite">'+(d.messages.length?d.messages.map(m=>'<article class="message-bubble"><div class="message-meta"><b>'+esc(m.sender_name)+'</b><time>'+new Date(m.created_at).toLocaleString()+'</time>'+(m.read_at?'<span>Read</span>':'')+'</div><div class="message-body">'+esc(m.body)+'</div></article>').join(''):'<div class="message-empty">No messages in this conversation yet.</div>')+'</div>';
+ el("thread").innerHTML='<h3>Conversation</h3><div class="message-list" aria-live="polite">'+(d.messages.length?d.messages.map(m=>'<article class="message-bubble'+(m.is_mine?' mine':'')+'"><div class="message-meta"><b>'+esc(m.sender_name)+'</b><time>'+new Date(m.created_at).toLocaleString()+'</time>'+(m.is_mine&&m.read_at?'<span>Read</span>':'')+'</div><div class="message-body">'+esc(m.body)+'</div></article>').join(''):'<div class="message-empty">No messages in this conversation yet.</div>')+'</div>';
  const updated=el("thread").querySelector(".message-list");
  if(updated)updated.scrollTop=wasAtBottom?updated.scrollHeight:previousTop;
  if(!quiet)await loadConversations();

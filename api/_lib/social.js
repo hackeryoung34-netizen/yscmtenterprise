@@ -521,7 +521,7 @@ async function messages(req,res){
       if(!/^[0-9a-f-]{36}$/i.test(cid))return send(res,400,{error:"Invalid conversation."});
       const member=await db`SELECT 1 FROM public.social_conversation_members WHERE conversation_id=${cid}::uuid AND user_id=${user.id}::uuid`;
       if(!member.length)return send(res,404,{error:"Conversation not found."});
-      const rows=await db`SELECT m.id,m.sender_id,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
+      const rows=await db`SELECT m.id,m.sender_id,m.sender_id=${user.id}::uuid AS is_mine,m.body,m.created_at,m.read_at,u.name AS sender_name FROM public.social_messages m
         JOIN social_auth."user" u ON u.id=m.sender_id WHERE m.conversation_id=${cid}::uuid ORDER BY m.created_at ASC LIMIT 200`;
       await db`UPDATE public.social_messages SET read_at=now() WHERE conversation_id=${cid}::uuid AND sender_id<>${user.id}::uuid AND read_at IS NULL`;
       return send(res,200,{messages:rows});
