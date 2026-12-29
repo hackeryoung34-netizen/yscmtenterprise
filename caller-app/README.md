@@ -4,7 +4,7 @@ Cross-platform foundation for the YSCMT Caller product: iOS, Android and web, bu
 
 ## Current milestone
 
-This branch contains the first UI foundation only. It is deliberately **not connected to live calling, user authentication, wallet payments, KYC, SMS, or a telephony provider**. The dial action is disabled and no payment can be taken.
+This branch contains the UI foundation and a browser-side Neon Managed Better Auth integration. The authentication code is present but has not yet been validated in a configured Vercel Preview build. Live calling, wallet payments, KYC, SMS, and telephony are not connected. The dial action is disabled and no payment can be taken.
 
 ## Account authentication (web build)
 
@@ -20,7 +20,7 @@ Use the Auth URL from the dedicated CALLER Neon branch only. Do not use the Stud
 
 The current Neon auth SDK client is browser-only in this app. iOS and Android sign-in remain deliberately unavailable until native secure session storage and the supported native auth flow are implemented. KYC, wallet funding, payments, calling, SMS and admin operations remain disabled.
 
-The exact browser origin must be added to the matching Neon Auth branch's trusted origins before sign-up/sign-in can work. The development branch currently trusts `https://www.yscmtenterprise.ng`; the standalone `https://yscmt-caller.vercel.app` origin is not currently listed. Do not enable production authentication until the approved production origin, email delivery, session handling and API token verification are checked.
+The exact browser origin must be added to the matching Neon Auth branch's trusted origins before sign-up/sign-in can work. The development branch trusts both `https://www.yscmtenterprise.ng` and `https://yscmt-caller.vercel.app`. Do not enable production authentication until the approved production origin, email delivery, session handling and API token verification are checked.
 
 ## Run locally
 
