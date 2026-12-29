@@ -705,16 +705,56 @@ async function creatorMonetization(req,res) {
       from public.social_creator_revenue where creator_id=${user.id}::uuid
       order by created_at desc limit 20`;
     const bankRows=await db`select account_name,bank_name,account_last4,updated_at from public.social_creator_payout_recipients where creator_id=${user.id}::uuid limit 1`;
+    const payoutRows=await db`select id,amount_minor,currency,status,payout_reference,requested_at,processed_at,admin_note
+      from public.social_creator_payouts where creator_id=${user.id}::uuid order by requested_at desc limit 20`;
     const followerCount=Number(rows[0].followers||0);
     const earned=Math.max(0,Number(revenue[0].earned_minor||0)-Number(revenue[0].reversed_minor||0));
     const committed=Number(revenue[0].committed_payout_minor||0);
-    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},history,bank_account:bankRows[0]||null,payouts_enabled:false});
+    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},history,payouts:payoutRows,bank_account:bankRows[0]||null,payouts_enabled:true});
   }
   if(req.method==="POST"){
     const action=clean(req.body&&req.body.action,24);
+    if(action==="request_payout"){
+      const amount=Number(req.body&&req.body.amount_minor);
+      if(!Number.isSafeInteger(amount)||amount<100000)return send(res,400,{error:"The minimum withdrawal is ₦1,000.00."});
+      const reference="yscmt_"+randomUUID().replace(/-/g,"");
+      try{
+        const rows=await db`with creator_lock as (
+          select a.user_id from public.social_creator_applications a
+          where a.user_id=${user.id}::uuid and a.status='approved'
+          for update
+        ), recipient as (
+          select r.creator_id from public.social_creator_payout_recipients r
+          join creator_lock l on l.user_id=r.creator_id
+        ), balance as (
+          select coalesce(sum(creator_share_minor) filter(where status='confirmed'),0)
+            -coalesce(sum(creator_share_minor) filter(where status='reversed'),0) as earned
+          from public.social_creator_revenue where creator_id=${user.id}::uuid
+        ), committed as (
+          select coalesce(sum(amount_minor),0) as reserved from public.social_creator_payouts
+          where creator_id=${user.id}::uuid and status in ('requested','approved','paid')
+        )
+        insert into public.social_creator_payouts(creator_id,amount_minor,currency,status,payout_reference)
+        select ${user.id}::uuid,${amount},'NGN','requested',${reference}
+        from creator_lock,recipient,balance,committed
+        where balance.earned-committed.reserved>=${amount}
+        returning id,amount_minor,currency,status,payout_reference,requested_at`;
+        if(!rows.length){
+          const state=await db`select a.status as application_status,
+            exists(select 1 from public.social_creator_payout_recipients r where r.creator_id=${user.id}::uuid) as has_bank,
+            coalesce((select sum(creator_share_minor) filter(where status='confirmed')-sum(creator_share_minor) filter(where status='reversed') from public.social_creator_revenue where creator_id=${user.id}::uuid),0)
+            -coalesce((select sum(amount_minor) from public.social_creator_payouts where creator_id=${user.id}::uuid and status in ('requested','approved','paid')),0) as available
+            from public.social_creator_applications a where a.user_id=${user.id}::uuid limit 1`;
+          if(!state.length||state[0].application_status!=="approved")return send(res,403,{error:"Your creator application must be approved before requesting a withdrawal."});
+          if(!state[0].has_bank)return send(res,409,{error:"Save and verify your Nigerian bank account before requesting a withdrawal."});
+          return send(res,409,{error:"Your available balance is not enough for this withdrawal.",available_minor:Number(state[0].available||0)});
+        }
+        return send(res,201,{payout:rows[0],message:"Withdrawal request submitted. YSCMT Admin must review it before payment."});
+      }catch(error){console.error("[YSCMT creator payout request]",error&&error.message?error.message:"Request failed");return send(res,503,{error:"Could not submit your withdrawal request. Please try again."});}
+    }
     if(action==="resolve_bank"){
       const account=clean(req.body&&req.body.account_number,10),bankCode=clean(req.body&&req.body.bank_code,12);
-      if(!/^\\d{10}$/.test(account)||!bankCode)return send(res,400,{error:"Enter a valid 10-digit Nigerian account number and choose a bank."});
+      if(!/^\d{10}$/.test(account)||!bankCode)return send(res,400,{error:"Enter a valid 10-digit Nigerian account number and choose a bank."});
       try{
         const resolved=await paystackApi("/bank/resolve?account_number="+encodeURIComponent(account)+"&bank_code="+encodeURIComponent(bankCode));
         if(!resolved||!resolved.account_name||String(resolved.account_number||"")!==account)return send(res,422,{error:"Paystack could not verify this bank account."});
@@ -724,7 +764,7 @@ async function creatorMonetization(req,res) {
     if(action==="save_bank"){
       const account=clean(req.body&&req.body.account_number,10),bankCode=clean(req.body&&req.body.bank_code,12);
       const confirmedName=clean(req.body&&req.body.confirmed_account_name,120);
-      if(!/^\\d{10}$/.test(account)||!bankCode||!confirmedName)return send(res,400,{error:"Verify the bank account and confirm its registered name first."});
+      if(!/^\d{10}$/.test(account)||!bankCode||!confirmedName)return send(res,400,{error:"Verify the bank account and confirm its registered name first."});
       try{
         const resolved=await paystackApi("/bank/resolve?account_number="+encodeURIComponent(account)+"&bank_code="+encodeURIComponent(bankCode));
         if(!resolved||String(resolved.account_number||"")!==account||normalizedAccountName(resolved.account_name)!==normalizedAccountName(confirmedName))
@@ -769,10 +809,26 @@ async function creatorMonetizationAdmin(req,res) {
     const revenue=await db`select r.id,r.creator_id,u.name as creator_name,u.email as creator_email,r.source,r.source_reference,r.gross_amount_minor,r.creator_share_minor,r.currency,r.status,r.created_at
       from public.social_creator_revenue r join social_auth."user" u on u.id=r.creator_id
       order by r.created_at desc limit 100`;
-    return send(res,200,{applications:rows,revenue});
+    const payouts=await db`select p.id,p.creator_id,u.name as creator_name,u.email as creator_email,p.amount_minor,p.currency,p.status,p.payout_reference,p.requested_at,p.processed_at,p.admin_note,r.bank_name,r.account_name,r.account_last4
+      from public.social_creator_payouts p join social_auth."user" u on u.id=p.creator_id
+      left join public.social_creator_payout_recipients r on r.creator_id=p.creator_id
+      order by p.requested_at desc limit 100`;
+    return send(res,200,{applications:rows,revenue,payouts});
   }
   if(req.method==="POST"){
-    const body=req.body||{},action=clean(body.action,24),creatorId=clean(body.creator_id,64);
+    const body=req.body||{},action=clean(body.action,24);
+    if(action==="review_payout"){
+      const payoutId=clean(body.payout_id,36),decision=clean(body.status,16),note=clean(body.note,500);
+      if(!/^[0-9a-f-]{36}$/i.test(payoutId)||!["approved","rejected"].includes(decision))return send(res,400,{error:"Invalid payout review request."});
+      const rows=await db`update public.social_creator_payouts set status=${decision},admin_note=${note||null},
+        processed_at=case when ${decision}='rejected' then now() else null end
+        where id=${payoutId}::uuid and status='requested'
+          and exists(select 1 from public.social_creator_applications a where a.user_id=public.social_creator_payouts.creator_id and a.status='approved')
+        returning id,creator_id,amount_minor,currency,status,payout_reference,requested_at,processed_at,admin_note`;
+      if(!rows.length)return send(res,409,{error:"This payout is no longer pending or its creator is not approved."});
+      return send(res,200,{payout:rows[0],message:decision==="approved"?"Payout approved for payment. No transfer has been sent yet.":"Payout request rejected."});
+    }
+    const creatorId=clean(body.creator_id,64);
     if(!/^[0-9a-f-]{36}$/i.test(creatorId))return send(res,400,{error:"A valid creator account ID is required."});
     if(action==="review"){
       const status=clean(body.status,16),note=clean(body.note,500);
