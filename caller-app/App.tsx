@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
+import AuthPanel from "./src/components/AuthPanel";
 
 type Tab = "Home" | "Dial" | "Wallet" | "Activity" | "Profile";
 
@@ -115,9 +116,8 @@ export default function App() {
             <View style={styles.panel}>
               <Text style={styles.panelEyebrow}>ACCOUNT & SECURITY</Text>
               <Text style={styles.sectionTitle}>Your profile</Text>
-              <View style={styles.profileCard}><View style={styles.profileAvatar}><Text style={styles.profileAvatarText}>G</Text></View><View><Text style={styles.profileName}>Guest account</Text><Text style={styles.muted}>Not signed in</Text></View></View>
-              {["Sign in or create account", "Identity verification (KYC)", "Notification settings", "Privacy & security", "Help and support"].map((item) => <View key={item} style={styles.menuItem}><Text style={styles.menuText}>{item}</Text><Text style={styles.menuArrow}>›</Text></View>)}
-              <Text style={styles.centerNote}>Account registration will be connected to the secure backend in a later build.</Text>
+              <AuthPanel />
+              <View style={styles.notice}><Text style={styles.noticeTitle}>Account protection</Text><Text style={styles.noticeCopy}>Email verification is required. Calling, wallet funding and identity checks remain locked until their secure services are fully connected and approved.</Text></View>
             </View>
           )}
 
