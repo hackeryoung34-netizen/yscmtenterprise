@@ -204,3 +204,17 @@ Important remaining work:
 - Need complete valid-signature tests against fixture accounts/wallets, forged account-ID and issuer/subject substitution, expired assertions, direct GUC spoof attempts, and complete account bootstrap through the API.
 - Review database ownership/function ownership and the current elevated `caller_app` role before production.
 - No Vercel environment variables, deployment, Twilio, Paystack, Student Portal, or Revenue settings were changed.
+
+
+### Verifier-owner hardening and signer tests (2026-12-29)
+
+- Added migration `0006_private_verifier_owner.sql` and applied its ownership changes to CALLER Development.
+- Created `caller_context_verifier` as a NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS role.
+- Moved ownership of the private schema, HMAC secret table, and both SECURITY DEFINER verifier functions to that dedicated role. The runtime role retains only schema USAGE and function EXECUTE; direct SELECT on the secret table was denied in a runtime-role probe.
+- A post-ownership test confirmed a correctly signed identity assertion still validates through the SECURITY DEFINER function.
+- The elevated Neon `caller_app` migration/owner login remains privileged by its Neon-managed administrative membership. It is not an application runtime identity and must never be used in `CALLER_DATABASE_URL`. The API must use `caller_runtime`.
+- Added migration `0007_exact_context_key_length.sql`; the private secret constraint now requires exactly 64 lowercase hex characters (32 bytes).
+- Updated `api/_lib/caller-context.js` to enforce exactly 32-byte HMAC keys and UUID account IDs.
+- Added Node test coverage in `caller-api/test/caller-context.test.mjs` for valid signatures, the 60-second TTL, invalid/missing keys, delimiter injection, and invalid account UUIDs. The test file is committed; it has not yet been executed in a full project build environment.
+
+Remaining verification: execute the new Node tests and full repository build, validate complete API account bootstrap with fixture identities, and perform the full adversarial matrix (account substitution, issuer/subject substitution, expired and altered assertions, and direct GUC spoofing). Do not enable customer traffic until those pass and the production secret is provisioned securely.
