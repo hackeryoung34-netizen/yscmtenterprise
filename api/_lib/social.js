@@ -128,8 +128,7 @@ async function ensureProfile(user) {
 }
 async function feed(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
-  const session=await sessionFor(req);
-  const user=session&&session.user&&session.user.emailVerified===true?session.user:null;
+  const user=await requireUser(req,res);if(!user)return;
   const db=sql();
   const rows=await db`select p.id,p.body,p.visibility,p.created_at,
     u.id as author_id,u.name as author_name,u.image as author_image,sp.username,sp.avatar_object_key,
@@ -563,9 +562,8 @@ async function messages(req,res){
 async function stories(req,res) {
   const db=sql();
   if(req.method==="GET"){
-    const session=await sessionFor(req);
-    const viewer=session&&session.user&&session.user.emailVerified===true?session.user:null;
-    const viewerId=viewer?viewer.id:"00000000-0000-0000-0000-000000000000";
+    const viewer=await requireUser(req,res);if(!viewer)return;
+    const viewerId=viewer.id;
     const rows=await db`select s.id,s.user_id,s.object_key,s.media_type,s.content_type,s.caption,s.visibility,s.created_at,s.expires_at,
       u.name as author_name,sp.username,sp.avatar_object_key,
       (select count(*)::int from public.social_story_views v where v.story_id=s.id) as view_count,
