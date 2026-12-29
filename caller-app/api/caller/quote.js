@@ -5,7 +5,7 @@ module.exports = async function callerQuote(req,res) {
   try {
     await requireCallerIdentity(req);
     const destination=req.body&&req.body.destination;
-    if(typeof destination!=="string"||!/^\\+[1-9][0-9]{7,14}$/.test(destination))return sendJson(res,400,{error:"Enter a valid international phone number."});
+    if(typeof destination!=="string"||! /^\+[1-9][0-9]{7,14}$/.test(destination))return sendJson(res,400,{error:"Enter a valid international phone number."});
     const country=destination.startsWith("+234")?"NG":destination.startsWith("+212")?"MA":null;
     if(!country)return sendJson(res,422,{error:"This destination is not supported."});
     const route=await getCallerPool().query("SELECT country_code,enabled,rate_per_minute_minor,minimum_charge_minor,billing_increment_seconds,currency FROM caller_route_config WHERE country_code=$1",[country]);
