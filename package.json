@@ -17,6 +17,7 @@
     "better-auth": "^1.7.0",
     "pg": "^8.16.3",
     "nodemailer": "^7.0.10",
-    "@aws-sdk/s3-request-presigner": "^3.900.0"
+    "@aws-sdk/s3-request-presigner": "^3.900.0",
+    "jose": "^6.1.0"
   }
 }
