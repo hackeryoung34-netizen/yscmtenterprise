@@ -19,7 +19,7 @@ async function getOrCreateAccount(client, identity) {
 
   const account = await client.query(
     `INSERT INTO caller_accounts (status, kyc_status, role)
-     VALUES ('active', 'not_started', 'user')
+     VALUES ('pending', 'not_started', 'user')
      RETURNING id, status, kyc_status, role, display_name, created_at`
   );
   const accountId = account.rows[0].id;
