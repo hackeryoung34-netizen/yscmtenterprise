@@ -143,3 +143,26 @@ A read-only schema/API review was completed after provisioning `caller_runtime`:
 2. Decide whether to transfer application table ownership to a dedicated NOLOGIN owner role; preserve the existing elevated owner only for controlled migrations, never runtime.
 3. Run the bootstrap, wallet, and quote integration tests using `caller_runtime` after policies are applied.
 4. Only after those checks, consider a CALLER-only Vercel environment variable and controlled deployment. No deployment is authorized by this status update.
+
+
+### RLS rollout and transaction-context test (2026-12-29)
+
+Following explicit approval, migration `0004_tenant_rls.sql` was prepared on a disposable Neon branch, tested, then applied only to `YSCMT-CALLER-Development/development` (`br-delicate-water-bgnms8qg`). All 13 CALLER tables now have both RLS enabled and FORCE ROW LEVEL SECURITY. Policies scope customer account, identity, wallet, call, payment-transaction, ledger-entry/journal, voice-event and wallet-liability-ledger reads; route configuration remains readable by the runtime role. Audit events, payment webhook events and idempotency keys have no runtime policies and remain inaccessible under its existing grants.
+
+The API branch was updated so:
+- `api/caller/me.js` sets verified issuer + subject as transaction-local context, resolves the internal account through the identity table, then sets the resolved account ID before account/wallet bootstrap operations.
+- `api/caller/wallet.js` now uses an explicit transaction, resolves the account from verified issuer + subject, sets the account context, reads only that account's wallet, then commits. Context is transaction-local and is cleared automatically at transaction end.
+
+Disposable-branch tests under `caller_runtime` confirmed:
+- With account A context, only account A, its identity, wallet and wallet liability ledger account were visible.
+- An explicit query for account B returned zero rows.
+- Without context, customer account and wallet queries returned zero rows.
+- Both NG/MA route configuration rows remained readable.
+- Runtime SELECT from `caller_audit_events` was denied by PostgreSQL.
+- The initial account + wallet bootstrap INSERT/RETURNING flow succeeded after adjusting the ledger-account SELECT policy to permit only the caller's own wallet-liability account.
+
+**Important limitation discovered by an adversarial test:** PostgreSQL custom settings such as `app.caller_account_id` can be set by any session using the runtime login. A test deliberately supplied account A's identity context but forged account B's account-ID setting; RLS then exposed account B's row. Therefore these GUC-based policies are useful defense-in-depth against accidentally unscoped application queries, but they are **not a cryptographically trusted tenant boundary against a compromised runtime credential or arbitrary SQL execution**. Do not describe tenant isolation as production-complete, do not enable customer traffic, and do not add `CALLER_DATABASE_URL` to Vercel yet.
+
+Before production, replace the plain account-ID GUC trust with a tamper-resistant context assertion (for example, a backend-signed, short-lived account assertion verified inside a narrowly scoped database function), then repeat adversarial cross-account tests. This requires a separate CALLER-only signing secret and secure deployment configuration; no such secret has been created or configured. The current migration and tests contain no real customer data. The disposable test branch was deleted after validation.
+
+No ownership transfer was made: all tables remain owned by elevated `caller_app`. No changes were made to Student Portal, Revenue, main branch, Twilio, Paystack, Vercel environment variables or production deployment.
