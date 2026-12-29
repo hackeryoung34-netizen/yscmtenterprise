@@ -91,3 +91,19 @@ The branch comparison also shows `feature/caller-backend-integration` is 38 comm
 ### Main-branch divergence review
 
 The single commit present on `main` but not on this feature branch changes `api/_lib/social.js` (two lines in the followers/following listing). The newer `main` version includes private-profile visibility checks and suppresses private profile details for viewers who are not allowed to see them. The feature branch still has the older behavior. This is an unrelated Social privacy/security fix and must be preserved during reconciliation. No Social code was changed as part of this CALLER task; do not merge this branch as-is.
+
+
+### Refined CALLER database access design (read-only review, 2026-12-29)
+
+A second catalog review confirms:
+
+- The only customer-created Postgres role returned by Neon is `caller_app`; the CALLER database `callerdb` is owned by `caller_app`.
+- `caller_app` can LOGIN and has `CREATEDB`, `CREATEROLE`, `BYPASSRLS` and `REPLICATION`; it has CREATE on the `public` schema. It must not be used by the deployed API.
+- Neon-managed system roles (`cloud_admin`, `neon_service`, `neon_auth`, `neon_superuser`, etc.) are provider-managed and must not be altered by this application task.
+- The API's current SQL paths can be served by a much narrower role: SELECT on `caller_accounts`, `caller_auth_identities`, `caller_wallet_accounts`, `caller_ledger_entries`, `caller_ledger_journals`, `caller_calls`, and `caller_route_config`; INSERT only on `caller_accounts`, `caller_auth_identities`, `caller_wallet_accounts`, and `caller_ledger_accounts`. No UPDATE, DELETE, TRUNCATE, schema CREATE, role membership, database ownership, or RLS bypass is required by the current endpoints.
+- `caller_ledger_accounts` is only inserted during first-account bootstrap; no runtime endpoint currently needs to update or delete it. The role must not be granted blanket write access to all tables.
+- This remains a design recommendation only. No new role, password, grants, ownership changes, RLS policies, or database objects were created or altered during this review. A role and exact grants should be created only after the owner confirms the change and the restricted connection is tested.
+
+### Current API authorization review
+
+The existing endpoints resolve a CALLER identity using the verified JWT issuer + subject mapping. Account bootstrap is transaction-scoped and uses an advisory transaction lock to prevent duplicate first-login account creation. Wallet reads are joined through the authenticated identity mapping, and quote reads are limited to the NG/MA route configuration. The call-creation endpoint remains fail-closed. Keep these endpoints server-only; do not expose the CALLER schema through a browser Data API. Add cross-account negative tests before any payment or call mutation endpoints are enabled.
