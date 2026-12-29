@@ -1,5 +1,6 @@
 const { getCallerPool } = require("../_lib/caller-db");
 const { requireCallerIdentity, sendJson } = require("../_lib/caller-auth");
+const { makeIdentityAssertion, makeAccountAssertion } = require("../_lib/caller-context");
 
 module.exports = async function callerWallet(req, res) {
   if (req.method !== "GET") {
@@ -16,8 +17,11 @@ module.exports = async function callerWallet(req, res) {
     await client.query("BEGIN");
 
     // Resolve account from the verified issuer+subject pair before setting row scope.
+    const identityAssertion = makeIdentityAssertion({ issuer, subject: identity.userId });
     await client.query("SELECT set_config('app.caller_issuer', $1, true)", [issuer]);
     await client.query("SELECT set_config('app.caller_subject', $1, true)", [identity.userId]);
+    await client.query("SELECT set_config('app.caller_identity_payload', $1, true)", [identityAssertion.payload]);
+    await client.query("SELECT set_config('app.caller_identity_signature', $1, true)", [identityAssertion.signature]);
     const identityResult = await client.query(
       `SELECT account_id
          FROM caller_auth_identities
@@ -31,10 +35,13 @@ module.exports = async function callerWallet(req, res) {
       return sendJson(res, 404, { error: "CALLER wallet is not initialized." });
     }
 
-    await client.query(
-      "SELECT set_config('app.caller_account_id', $1, true)",
-      [identityResult.rows[0].account_id]
-    );
+    const accountAssertion = makeAccountAssertion({
+      accountId: identityResult.rows[0].account_id,
+      issuer,
+      subject: identity.userId
+    });
+    await client.query("SELECT set_config('app.caller_account_payload', $1, true)", [accountAssertion.payload]);
+    await client.query("SELECT set_config('app.caller_account_signature', $1, true)", [accountAssertion.signature]);
 
     const result = await client.query(
       `SELECT w.id AS wallet_id,
