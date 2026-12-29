@@ -2,8 +2,8 @@ import { createAuthClient } from "@neon/auth";
 
 const authBaseUrl =
   typeof window !== "undefined"
-    ? `${window.location.origin}/caller-auth`
-    : "https://www.yscmtenterprise.ng/caller-auth";
+    ? `${window.location.origin}/api/caller-auth`
+    : "https://www.yscmtenterprise.ng/api/caller-auth";
 
 export const callerAuth = createAuthClient(authBaseUrl, {
   fetchOptions: { credentials: "include" },
