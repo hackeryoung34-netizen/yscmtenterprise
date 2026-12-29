@@ -3,6 +3,7 @@
   "framework": null,
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/api/caller-auth/:path*", "destination": "/api/caller-auth-proxy?path=:path*" },
     { "source": "/", "destination": "/index.html" },
     { "source": "/caller", "destination": "/index.html" },
     { "source": "/caller/", "destination": "/index.html" },
