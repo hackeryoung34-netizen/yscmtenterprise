@@ -107,3 +107,20 @@ A second catalog review confirms:
 ### Current API authorization review
 
 The existing endpoints resolve a CALLER identity using the verified JWT issuer + subject mapping. Account bootstrap is transaction-scoped and uses an advisory transaction lock to prevent duplicate first-login account creation. Wallet reads are joined through the authenticated identity mapping, and quote reads are limited to the NG/MA route configuration. The call-creation endpoint remains fail-closed. Keep these endpoints server-only; do not expose the CALLER schema through a browser Data API. Add cross-account negative tests before any payment or call mutation endpoints are enabled.
+
+
+### CALLER restricted runtime role created and verified (2026-12-29)
+
+Following explicit owner approval, a separate login role `caller_runtime` was created on the isolated Neon project `YSCMT-CALLER-Development`, branch `development` (`br-delicate-water-bgnms8qg`), database `callerdb` only. The existing `caller_app` role and all provider-managed Neon roles were left unchanged.
+
+Verified effective permissions for `caller_runtime`:
+
+- LOGIN enabled; CREATEDB, CREATEROLE, BYPASSRLS and REPLICATION all false.
+- No Postgres role memberships; no CREATE on schema `public`; USAGE on `public` only.
+- SELECT on exactly: `caller_accounts`, `caller_auth_identities`, `caller_calls`, `caller_ledger_accounts`, `caller_ledger_entries`, `caller_ledger_journals`, `caller_route_config`, `caller_wallet_accounts`.
+- INSERT on exactly: `caller_accounts`, `caller_auth_identities`, `caller_ledger_accounts`, `caller_wallet_accounts`.
+- SELECT was explicitly revoked from `caller_audit_events`, `caller_idempotency_keys`, `caller_payment_events`, `caller_payment_transactions` and `caller_voice_events`.
+- No UPDATE, DELETE or TRUNCATE privilege on any public table. No schema CREATE.
+- A real SELECT under the runtime role on an allowed table succeeded; SELECT on `caller_payment_transactions` was denied by PostgreSQL as expected. Catalog privilege checks confirmed the exact grant set.
+
+The SELECT grant on `caller_ledger_accounts` is required for the bootstrap INSERT ... RETURNING id path. This role is still not ready to be configured in Vercel: table ownership remains with the elevated legacy `caller_app` role, RLS/tenant isolation has not yet been completed, and endpoint integration tests under the new role are pending. Do not expose this database through a browser Data API. The generated password was not committed to GitHub or printed in this status document. No Vercel environment variables were changed and no deployment was triggered.
