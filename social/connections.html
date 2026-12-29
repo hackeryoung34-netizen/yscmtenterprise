@@ -43,7 +43,7 @@ async function openThread(id,quiet=false){
  if(updated)updated.scrollTop=wasAtBottom?updated.scrollHeight:previousTop;
  if(!quiet)await loadConversations();
 }
-async function pollMessenger(){if(messengerPolling||document.visibilityState!=="visible")return;messengerPolling=true;try{if(activeConversationId){await openThread(activeConversationId,true);}else{await loadConversations();}await loadNotifications();el("messageSync").textContent="Messages and notifications updated just now · Automatic refresh every 7 seconds";}catch(e){el("messageSync").textContent="Could not refresh messages. We will try again shortly.";}finally{messengerPolling=false;}}
+async function pollMessenger(){if(messengerPolling||document.visibilityState!=="visible")return;messengerPolling=true;try{if(activeConversationId){await openThread(activeConversationId,true);await loadConversations();}else{await loadConversations();}await loadNotifications();el("messageSync").textContent="Messages and notifications updated just now · Automatic refresh every 7 seconds";}catch(e){el("messageSync").textContent="Could not refresh messages. We will try again shortly.";}finally{messengerPolling=false;}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pollMessenger();});
 window.addEventListener("focus",pollMessenger);
 async function refresh(){try{await loadFriends();await loadNotifications();await loadConversations();}catch(e){say(e.message,true);}}
