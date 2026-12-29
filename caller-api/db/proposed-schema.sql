@@ -96,6 +96,8 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
   target_journal_id text;
+  second_journal_id text;
+  journal_to_check text;
   target_status text;
   debit_total numeric;
   credit_total numeric;
@@ -110,29 +112,38 @@ BEGIN
   ELSE
     IF TG_OP = 'DELETE' THEN
       target_journal_id := OLD.journal_id;
+    ELSIF TG_OP = 'UPDATE' THEN
+      target_journal_id := OLD.journal_id;
+      second_journal_id := NEW.journal_id;
     ELSE
       target_journal_id := NEW.journal_id;
     END IF;
   END IF;
 
-  SELECT status INTO target_status
-  FROM caller_ledger_journals
-  WHERE id = target_journal_id;
-
-  IF target_status = 'posted' THEN
-    SELECT
-      COALESCE(SUM(amount_minor) FILTER (WHERE direction = 'debit'), 0),
-      COALESCE(SUM(amount_minor) FILTER (WHERE direction = 'credit'), 0),
-      COUNT(*)
-    INTO debit_total, credit_total, line_count
-    FROM caller_ledger_entries
-    WHERE journal_id = target_journal_id;
-
-    IF line_count < 2 OR debit_total <> credit_total THEN
-      RAISE EXCEPTION 'Posted ledger journal % is not balanced', target_journal_id
-        USING ERRCODE = '23514';
+  FOREACH journal_to_check IN ARRAY ARRAY[target_journal_id, second_journal_id]
+  LOOP
+    IF journal_to_check IS NULL THEN
+      CONTINUE;
     END IF;
-  END IF;
+    SELECT status INTO target_status
+    FROM caller_ledger_journals
+    WHERE id = journal_to_check;
+
+    IF target_status = 'posted' THEN
+      SELECT
+        COALESCE(SUM(amount_minor) FILTER (WHERE direction = 'debit'), 0),
+        COALESCE(SUM(amount_minor) FILTER (WHERE direction = 'credit'), 0),
+        COUNT(*)
+      INTO debit_total, credit_total, line_count
+      FROM caller_ledger_entries
+      WHERE journal_id = journal_to_check;
+
+      IF line_count < 2 OR debit_total <> credit_total THEN
+        RAISE EXCEPTION 'Posted ledger journal % is not balanced', journal_to_check
+          USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END LOOP;
   RETURN NULL;
 END;
 $$;
@@ -159,17 +170,35 @@ DECLARE
 BEGIN
   IF TG_TABLE_NAME = 'caller_ledger_journals' THEN
     target_id := OLD.id;
+    SELECT status INTO target_status
+    FROM caller_ledger_journals
+    WHERE id = target_id;
+    IF target_status = 'posted' THEN
+      RAISE EXCEPTION 'Posted ledger data is immutable; use a compensating journal'
+        USING ERRCODE = '55000';
+    END IF;
   ELSE
-    target_id := OLD.journal_id;
-  END IF;
-
-  SELECT status INTO target_status
-  FROM caller_ledger_journals
-  WHERE id = target_id;
-
-  IF target_status = 'posted' THEN
-    RAISE EXCEPTION 'Posted ledger data is immutable; use a compensating journal'
-      USING ERRCODE = '55000';
+    IF TG_OP = 'INSERT' THEN
+      target_id := NEW.journal_id;
+    ELSE
+      target_id := OLD.journal_id;
+    END IF;
+    SELECT status INTO target_status
+    FROM caller_ledger_journals
+    WHERE id = target_id;
+    IF target_status = 'posted' THEN
+      RAISE EXCEPTION 'Posted ledger data is immutable; use a compensating journal'
+        USING ERRCODE = '55000';
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+      SELECT status INTO target_status
+      FROM caller_ledger_journals
+      WHERE id = NEW.journal_id;
+      IF target_status = 'posted' THEN
+        RAISE EXCEPTION 'Cannot move ledger entries into a posted journal'
+          USING ERRCODE = '55000';
+      END IF;
+    END IF;
   END IF;
 
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
@@ -182,7 +211,7 @@ BEFORE UPDATE OR DELETE ON caller_ledger_journals
 FOR EACH ROW EXECUTE FUNCTION caller_prevent_posted_ledger_mutation();
 
 CREATE TRIGGER caller_ledger_entry_immutable
-BEFORE UPDATE OR DELETE ON caller_ledger_entries
+BEFORE INSERT OR UPDATE OR DELETE ON caller_ledger_entries
 FOR EACH ROW EXECUTE FUNCTION caller_prevent_posted_ledger_mutation();
 
 COMMIT;
