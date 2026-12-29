@@ -1,0 +1,37 @@
+name: CALLER security unit tests
+
+on:
+  pull_request:
+    paths:
+      - "api/_lib/caller-context.js"
+      - "caller-api/test/**"
+      - "caller-app/api/_lib/caller-context.js"
+      - "caller-app/caller-api/test/**"
+      - ".github/workflows/caller-security-tests.yml"
+  push:
+    branches:
+      - feature/caller-backend-integration
+    paths:
+      - "api/_lib/caller-context.js"
+      - "caller-api/test/**"
+      - "caller-app/api/_lib/caller-context.js"
+      - "caller-app/caller-api/test/**"
+      - ".github/workflows/caller-security-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  caller-context-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test original context signer
+        run: node --test caller-api/test/caller-context.test.mjs
+      - name: Test isolated CALLER context signer
+        run: node --test caller-app/caller-api/test/caller-context.test.mjs

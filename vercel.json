@@ -21,6 +21,14 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/caller-auth",
+      "destination": "https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth"
+    },
+    {
+      "source": "/caller-auth/(.*)",
+      "destination": "https://ep-super-hill-bgdk9351.neonauth.c-9.eu-central-1.aws.neon.tech/callerdb/auth/$1"
+    },
+    {
       "source": "/caller",
       "destination": "/caller/index.html"
     },

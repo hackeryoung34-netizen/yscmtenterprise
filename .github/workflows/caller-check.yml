@@ -1,0 +1,34 @@
+name: CALLER isolated checks
+
+on:
+  push:
+    branches:
+      - feature/caller-backend-integration
+    paths:
+      - "caller-app/**"
+  pull_request:
+    paths:
+      - "caller-app/**"
+
+jobs:
+  caller-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: caller-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CALLER dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Export web frontend
+        run: npm run export:web
+      - name: Check CALLER API syntax
+        run: |
+          find api -type f \( -name "*.js" -o -name "*.mjs" \) -print0 | xargs -0 -n1 node --check
