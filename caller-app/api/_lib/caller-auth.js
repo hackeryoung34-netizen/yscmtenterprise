@@ -1,7 +1,7 @@
 let verifierPromise;
 async function getVerifier() {
   if (!verifierPromise) {
-    verifierPromise = import("../caller-api/src/auth/neon-token.mjs")
+    verifierPromise = import("../../caller-api/src/auth/neon-token.mjs")
       .then(({ createNeonTokenVerifierFromEnv }) => createNeonTokenVerifierFromEnv());
   }
   return verifierPromise;
