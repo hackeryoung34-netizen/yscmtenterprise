@@ -1,13 +1,17 @@
 const { getCallerPool } = require("../_lib/caller-db");
 const { requireCallerIdentity, sendJson } = require("../_lib/caller-auth");
+const { makeIdentityAssertion, makeAccountAssertion } = require("../_lib/caller-context");
 
 async function getOrCreateAccount(client, identity) {
   const issuer = new URL(process.env.NEON_AUTH_BASE_URL).origin;
   const subject = identity.userId;
 
   // Identity context comes only from the verified Neon Auth token.
+  const identityAssertion = makeIdentityAssertion({ issuer, subject });
   await client.query("SELECT set_config('app.caller_issuer', $1, true)", [issuer]);
   await client.query("SELECT set_config('app.caller_subject', $1, true)", [subject]);
+  await client.query("SELECT set_config('app.caller_identity_payload', $1, true)", [identityAssertion.payload]);
+  await client.query("SELECT set_config('app.caller_identity_signature', $1, true)", [identityAssertion.signature]);
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
     issuer + ":" + subject
   ]);
@@ -22,7 +26,9 @@ async function getOrCreateAccount(client, identity) {
 
   if (existingIdentity.rows[0]) {
     const accountId = existingIdentity.rows[0].account_id;
-    await client.query("SELECT set_config('app.caller_account_id', $1, true)", [accountId]);
+    const accountAssertion = makeAccountAssertion({ accountId, issuer, subject });
+    await client.query("SELECT set_config('app.caller_account_payload', $1, true)", [accountAssertion.payload]);
+    await client.query("SELECT set_config('app.caller_account_signature', $1, true)", [accountAssertion.signature]);
     const existing = await client.query(
       `SELECT id, status, kyc_status, role, display_name, created_at
          FROM caller_accounts
@@ -40,7 +46,9 @@ async function getOrCreateAccount(client, identity) {
      RETURNING id, status, kyc_status, role, display_name, created_at`
   );
   const accountId = account.rows[0].id;
-  await client.query("SELECT set_config('app.caller_account_id', $1, true)", [accountId]);
+  const accountAssertion = makeAccountAssertion({ accountId, issuer, subject });
+  await client.query("SELECT set_config('app.caller_account_payload', $1, true)", [accountAssertion.payload]);
+  await client.query("SELECT set_config('app.caller_account_signature', $1, true)", [accountAssertion.signature]);
 
   const walletLedger = await client.query(
     `INSERT INTO caller_ledger_accounts (account_code, account_name, account_class, currency)
