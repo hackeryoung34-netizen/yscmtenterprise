@@ -186,7 +186,7 @@ export function AuthPanel() {
               accessibilityLabel="Email verification code"
               keyboardType="number-pad"
               value={otp}
-              onChangeText={(value) => setOtp(value.replace(/\\D/g, "").slice(0, 8))}
+              onChangeText={(value) => setOtp(value.replace(/\D/g, "").slice(0, 8))}
               placeholder="Email verification code"
               style={styles.input}
             />
