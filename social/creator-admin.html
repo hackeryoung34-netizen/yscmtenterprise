@@ -28,15 +28,42 @@ function renderPayoutRequests(items){
   const bank=el("td");bank.append(el("strong",p.account_name||"No saved account"),el("div",(p.bank_name||"")+(p.account_last4?" · ending "+p.account_last4:""),"muted"));
   const amount=el("td",fmt(p.amount_minor)),date=el("td",p.requested_at?new Date(p.requested_at).toLocaleString():"—");
   const status=el("td");status.append(el("span",p.status,"pill"),el("div",p.payout_reference||"","muted"));
+  if(p.transfer_status)status.append(el("div","Paystack: "+p.transfer_status,"muted"));
+  if(p.transfer_failure_reason)status.append(el("div",p.transfer_failure_reason,"muted"));
   const review=el("td"),actions=el("div",undefined,"actions");
   if(p.status==="requested"&&p.account_last4){
    for(const [label,value,cls] of [["Approve","approved",""],["Reject","rejected","danger"]]){
     const b=el("button",label,"btn "+cls);b.type="button";b.addEventListener("click",()=>reviewPayout(p,b,value));actions.append(b);
    }
+  }else if(p.status==="approved"&&!p.transfer_initiated_at&&!p.transfer_status&&p.account_last4){
+   const b=el("button","Send via Paystack","btn");b.type="button";b.addEventListener("click",()=>initiatePayout(p,b));actions.append(b);
+  }else if(p.status==="approved"&&p.transfer_status==="otp"){
+   const b=el("button","Enter Paystack OTP","btn");b.type="button";b.addEventListener("click",()=>finalizePayout(p,b));actions.append(b);
   }else if(p.status==="requested")actions.append(el("span","Bank account missing — creator must add one.","muted"));
+  else if(p.transfer_status==="initiation_unknown")actions.append(el("span","Manual Paystack reconciliation required. Do not retry.","muted"));
   else actions.append(el("span","No action available.","muted"));
   review.append(actions);tr.append(creator,bank,amount,date,status,review);tbody.append(tr);
  }
+}
+async function initiatePayout(payout,button){
+ const amount=new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(payout.amount_minor||0)/100);
+ const message="You are about to initiate a REAL Paystack transfer from YSCMT's live balance.\n\nCreator: "+(payout.creator_name||payout.creator_email)+"\nAmount: "+amount+"\nBank: "+payout.bank_name+"\nAccount: "+payout.account_name+" · ending "+payout.account_last4+"\nReference: "+payout.payout_reference+"\n\nOnly continue if these details are correct. This action sends a transfer request to Paystack.";
+ if(!window.confirm(message))return;
+ button.disabled=true;$("status").textContent="Submitting the approved payout to Paystack…";
+ try{const d=await api("POST",{action:"initiate_payout",payout_id:payout.id});$("status").textContent=d.message||"Paystack transfer request submitted.";await load();}
+ catch(e){$("status").textContent=e.message;await load();}
+ finally{button.disabled=false;}
+}
+async function finalizePayout(payout,button){
+ const otp=window.prompt("Enter the Paystack business OTP sent to the authorized business phone/email. Do not share this code with anyone:");
+ if(!otp)return;
+ if(!/^\d{4,8}$/.test(otp.trim())){$("status").textContent="Enter the valid Paystack OTP.";return;}
+ const amount=new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(payout.amount_minor||0)/100);
+ if(!window.confirm("Finalize this Paystack transfer with the OTP you received?\n\nCreator: "+(payout.creator_name||payout.creator_email)+"\nAmount: "+amount+"\nBank: "+payout.bank_name+" · ending "+payout.account_last4+"\nReference: "+payout.payout_reference))return;
+ button.disabled=true;
+ try{const d=await api("POST",{action:"finalize_payout",payout_id:payout.id,otp:otp.trim()});$("status").textContent=d.message||"Paystack OTP accepted.";await load();}
+ catch(e){$("status").textContent=e.message;}
+ finally{button.disabled=false;}
 }
 async function reviewPayout(payout,button,status){
  const amount=new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(payout.amount_minor||0)/100);
