@@ -17,7 +17,9 @@ module.exports = async function callerAuthProxy(req, res) {
   const host = req.headers["x-forwarded-host"] || req.headers.host;
   const proto = req.headers["x-forwarded-proto"] || "https";
   if (host) headers.set("origin", proto + "://" + host);
-  if (host) headers.set("x-forwarded-host", host);
+  // Do not forward the app hostname to Managed Better Auth; the upstream
+  // request Host must remain the Neon Auth hostname. The trusted Origin above
+  // identifies the caller app and is validated against Neon Auth domains.
   let body;
   if (req.method !== "GET" && req.method !== "HEAD" && req.body !== undefined && req.body !== null) {
     body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
