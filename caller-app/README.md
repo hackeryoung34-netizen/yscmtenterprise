@@ -23,3 +23,18 @@ CALLER uses its own Neon project and database. Its API expects a separate `CALLE
 7. Confirm Nigeria and Morocco telecom/regulatory/operator requirements and actual carrier pricing.
 8. Complete PostgreSQL, security, abuse, failure-mode and end-to-end tests.
 9. Obtain explicit approval before production deployment, enabling payments or enabling live calls.
+
+## Isolated Vercel deployment
+
+The dedicated \`yscmt-caller\` Vercel project uses this directory as its project root.
+Its Expo web export is written to \`dist\`; API handlers in \`api/\` are deployed
+as serverless functions by the same project.
+
+The CALLER API uses only the dedicated Production environment variables:
+\`CALLER_DATABASE_URL\`, \`CALLER_CONTEXT_HMAC_SECRET\`,
+\`NEON_AUTH_BASE_URL\`, and \`NEON_AUTH_JWKS_URL\`.
+
+Authentication is proxied through \`/api/caller-auth\` to the configured Neon Auth
+base URL. Account and wallet APIs are under \`/api/caller/\`. Calling and payments
+remain disabled until their provider integrations, billing controls, callbacks,
+and end-to-end verification are completed.
