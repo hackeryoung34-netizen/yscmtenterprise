@@ -166,3 +166,15 @@ Disposable-branch tests under `caller_runtime` confirmed:
 Before production, replace the plain account-ID GUC trust with a tamper-resistant context assertion (for example, a backend-signed, short-lived account assertion verified inside a narrowly scoped database function), then repeat adversarial cross-account tests. This requires a separate CALLER-only signing secret and secure deployment configuration; no such secret has been created or configured. The current migration and tests contain no real customer data. The disposable test branch was deleted after validation.
 
 No ownership transfer was made: all tables remain owned by elevated `caller_app`. No changes were made to Student Portal, Revenue, main branch, Twilio, Paystack, Vercel environment variables or production deployment.
+
+
+### Signed-context remediation design (2026-12-29)
+
+The adversarial test proved that transaction-local PostgreSQL custom settings are caller-writable, so they cannot be treated as trusted identity by themselves. A first backend building block has now been added on the feature branch:
+
+- `api/_lib/caller-context.js` creates 60-second HMAC-SHA256 assertions for either a verified issuer+subject identity context or an account context.
+- It requires a CALLER-only `CALLER_CONTEXT_HMAC_SECRET` environment variable containing at least 32 bytes encoded as hex.
+- The signer is deliberately not wired into account or wallet API paths yet. The database-side verifier, protected secret storage, and RLS policy conversion must be implemented and adversarially tested first.
+- No signing secret has been generated, stored, exposed, or configured in Vercel. No environment variables were changed.
+
+Next implementation must add a locked-down database-private schema and SECURITY DEFINER verification functions with a fixed search_path, keep the HMAC key inaccessible to `caller_runtime`, and convert every customer-data policy to call the verifier rather than trusting plain GUC values. Tests must include forged account IDs, altered issuer/subject, expired assertions, replay-window limits, missing context, and attempted direct GUC spoofing. Until those tests pass, the current RLS remains defense-in-depth only and the CALLER runtime role must not be connected to customer-facing traffic.
