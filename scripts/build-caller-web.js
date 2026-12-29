@@ -23,7 +23,7 @@ try {
   run(["run", "typecheck"], "Caller TypeScript validation");
   run(["run", "export:web", "--", "--output-dir", tempOutput], "Caller web export");
   fs.mkdirSync(outputRoot, { recursive: true });
-  fs.cpSync(tempOutput, outputRoot, { recursive: true, errorOnExist: true, force: false });
+  fs.cpSync(tempOutput, outputRoot, { recursive: true, errorOnExist: false, force: false });
   if (!fs.existsSync(path.join(outputRoot, "index.html"))) {
     throw new Error("Caller export did not produce caller/index.html.");
   }
