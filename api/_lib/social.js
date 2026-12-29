@@ -139,7 +139,11 @@ async function feed(req,res) {
     case when ${user?user.id:null}::uuid is null then false else exists(select 1 from public.social_follows f where f.follower_id=${user?user.id:null}::uuid and f.followed_id=p.user_id) end as is_following
     from public.social_posts p join social_auth."user" u on u.id=p.user_id
     join public.social_profiles sp on sp.user_id=u.id
-    where p.status='published' and p.visibility='public'
+    where p.status='published'
+      and (p.visibility='public' or (p.visibility='followers' and (
+        p.user_id=${user.id}::uuid
+        or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id)
+      )))
       and not exists (select 1 from public.social_blocks b where
         (b.blocker_id=p.user_id and b.blocked_id=${user?user.id:"00000000-0000-0000-0000-000000000000"}::uuid)
         or (b.blocker_id=${user?user.id:"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=p.user_id))
@@ -234,7 +238,8 @@ async function react(req,res) {
   const kind=clean(req.body&&req.body.reaction,20)||"like";
   if(!/^[0-9a-f-]{36}$/i.test(postId)||!["like","love","celebrate","support"].includes(kind))return send(res,400,{error:"Invalid reaction."});
   const db=sql();
-  const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id where p.id=${postId}::uuid and p.status='published' and p.visibility='public'`;
+  const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id where p.id=${postId}::uuid and p.status='published'
+    and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))`;
   if(!posts.length)return send(res,404,{error:"Post not found."});
   const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${posts[0].user_id}::uuid) or (blocker_id=${posts[0].user_id}::uuid and blocked_id=${user.id}::uuid) limit 1`;
   if(blocked.length)return send(res,403,{error:"You cannot react to this post."});
@@ -259,7 +264,8 @@ async function comment(req,res) {
     const postId=clean(req.query&&req.query.post_id,36);
     if(!/^[0-9a-f-]{36}$/i.test(postId))return send(res,400,{error:"A valid post is required."});
     const viewerId=viewer.id;
-    const visible=await db`select p.id from public.social_posts p where p.id=${postId}::uuid and p.status='published' and p.visibility='public'
+    const visible=await db`select p.id from public.social_posts p where p.id=${postId}::uuid and p.status='published'
+      and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${viewerId}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${viewerId}::uuid and f.followed_id=p.user_id))))
       and not exists(select 1 from public.social_blocks b where
         (b.blocker_id=p.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
         or (b.blocker_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid and b.blocked_id=p.user_id))`;
@@ -281,7 +287,8 @@ async function comment(req,res) {
   if(!/^[0-9a-f-]{36}$/i.test(postId)||!body)return send(res,400,{error:"A post and comment are required."});
   const rows=await db`insert into public.social_comments(post_id,user_id,body)
     select p.id,${user.id}::uuid,${body} from public.social_posts p
-    where p.id=${postId}::uuid and p.status='published' and p.visibility='public'
+    where p.id=${postId}::uuid and p.status='published'
+      and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))
       and not exists(select 1 from public.social_blocks b where
         (b.blocker_id=p.user_id and b.blocked_id=${user.id}::uuid) or (b.blocker_id=${user.id}::uuid and b.blocked_id=p.user_id))
     returning id,body,created_at`;
