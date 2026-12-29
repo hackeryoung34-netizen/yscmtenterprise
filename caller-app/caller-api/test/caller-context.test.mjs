@@ -39,6 +39,6 @@ test("CALLER signing fails closed for missing or malformed secrets", () => {
 test("CALLER assertion rejects delimiter injection and malformed account IDs", () => {
   process.env.CALLER_CONTEXT_HMAC_SECRET = KEY;
   assert.throws(() => makeIdentityAssertion({ issuer: ISSUER, subject: "user|forged" }));
-  assert.throws(() => makeIdentityAssertion({ issuer: "https://auth.example\\n", subject: SUBJECT }));
+  assert.throws(() => makeIdentityAssertion({ issuer: "https://auth|example", subject: SUBJECT }));
   assert.throws(() => makeAccountAssertion({ accountId: "not-a-uuid", issuer: ISSUER, subject: SUBJECT }));
 });
