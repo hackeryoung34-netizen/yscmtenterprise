@@ -171,33 +171,37 @@ async function profile(req,res) {
     const viewer=await requireUser(req,res);if(!viewer)return;
     const username=clean(req.query.username,24).toLowerCase();
     if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid username."});
-    const rows=await db`select u.id,u.name,u.image,sp.username,sp.bio,sp.created_at,sp.avatar_object_key,sp.cover_object_key,
+    const rows=await db`select u.id,u.name,u.image,sp.username,sp.bio,sp.created_at,sp.avatar_object_key,sp.cover_object_key,sp.is_private,
       (select count(*)::int from public.social_follows f where f.followed_id=u.id) as followers,
-      (select count(*)::int from public.social_follows f where f.follower_id=u.id) as following
+      (select count(*)::int from public.social_follows f where f.follower_id=u.id) as following,
+      exists(select 1 from public.social_follows f where f.follower_id=${viewer.id}::uuid and f.followed_id=u.id) as is_following,
+      exists(select 1 from public.social_follow_requests fr where fr.requester_id=${viewer.id}::uuid and fr.recipient_id=u.id) as follow_request_pending
       from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id
       where sp.username=${username} and u."emailVerified"=true
       and not exists(select 1 from public.social_blocks b where (b.blocker_id=${viewer.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${viewer.id}::uuid)) limit 1`;
     if(!rows.length)return send(res,404,{error:"Profile not found."});
-    const p=rows[0];
-    return send(res,200,{profile:{id:p.id,name:p.name,image:p.image,username:p.username,bio:p.bio,created_at:p.created_at,followers:p.followers,following:p.following,avatar_url:await signedMediaUrl(p.avatar_object_key),cover_url:await signedMediaUrl(p.cover_object_key)}});
+    const p=rows[0],owner=p.id===viewer.id,canView=!p.is_private||owner||p.is_following;
+    if(!canView)return send(res,200,{profile:{id:p.id,name:p.name,username:p.username,is_private:true,can_view:false,is_following:false,follow_request_pending:p.follow_request_pending}});
+    return send(res,200,{profile:{id:p.id,name:p.name,image:p.image,username:p.username,bio:p.bio,created_at:p.created_at,followers:p.followers,following:p.following,avatar_url:await signedMediaUrl(p.avatar_object_key),cover_url:await signedMediaUrl(p.cover_object_key),is_private:p.is_private===true,can_view:true,is_following:p.is_following}});
   }
   if(req.method==="GET") {
     const user=await requireUser(req,res);if(!user)return;
     const p=await ensureProfile(user);
-    const rows=await db`select sp.username,sp.bio,sp.avatar_object_key,sp.cover_object_key,
+    const rows=await db`select sp.username,sp.bio,sp.avatar_object_key,sp.cover_object_key,sp.is_private,
       (select count(*)::int from public.social_follows f where f.followed_id=sp.user_id) as followers,
       (select count(*)::int from public.social_follows f where f.follower_id=sp.user_id) as following
       from public.social_profiles sp where sp.user_id=${user.id}::uuid`;
-    return send(res,200,{profile:{username:p.username,bio:p.bio,followers:rows[0].followers,following:rows[0].following},avatar_url:await signedMediaUrl(rows[0].avatar_object_key),cover_url:await signedMediaUrl(rows[0].cover_object_key)});
+    return send(res,200,{profile:{username:p.username,bio:p.bio,followers:rows[0].followers,following:rows[0].following,is_private:rows[0].is_private===true},avatar_url:await signedMediaUrl(rows[0].avatar_object_key),cover_url:await signedMediaUrl(rows[0].cover_object_key)});
   }
   if(req.method==="PATCH") {
     const user=await requireUser(req,res);if(!user)return;
     const username=clean(req.body&&req.body.username,24).toLowerCase();
     const bio=clean(req.body&&req.body.bio,240);
+    const privacy=typeof (req.body&&req.body.is_private)==="boolean"?req.body.is_private:null;
     if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Username must be 3–24 characters using letters, numbers or underscore."});
     try {
-      const rows=await db`update public.social_profiles set username=${username},bio=${bio},updated_at=now()
-        where user_id=${user.id}::uuid returning username,bio`;
+      const rows=await db`update public.social_profiles set username=${username},bio=${bio},is_private=coalesce(${privacy},is_private),updated_at=now()
+        where user_id=${user.id}::uuid returning username,bio,is_private`;
       if(!rows.length)return send(res,404,{error:"Profile not found."});
       return send(res,200,{profile:rows[0]});
     } catch(e) {
@@ -240,7 +244,7 @@ async function react(req,res) {
   if(!/^[0-9a-f-]{36}$/i.test(postId)||!["like","love","celebrate","support"].includes(kind))return send(res,400,{error:"Invalid reaction."});
   const db=sql();
   const posts=await db`select p.id,p.user_id,u.name as author_name from public.social_posts p join social_auth."user" u on u.id=p.user_id where p.id=${postId}::uuid and p.status='published'
-    and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))`;
+    and (p.visibility='public' or (p.visibility='followers' and (p.user_id=${user.id}::uuid or exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=p.user_id))))\n    and (p.user_id=${user.id}::uuid or not exists(select 1 from public.social_profiles spx where spx.user_id=p.user_id and spx.is_private=true) or exists(select 1 from public.social_follows pf where pf.follower_id=${user.id}::uuid and pf.followed_id=p.user_id))`;
   if(!posts.length)return send(res,404,{error:"Post not found."});
   const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${posts[0].user_id}::uuid) or (blocker_id=${posts[0].user_id}::uuid and blocked_id=${user.id}::uuid) limit 1`;
   if(blocked.length)return send(res,403,{error:"You cannot react to this post."});
@@ -326,32 +330,64 @@ async function connections(req,res) {
   return send(res,200,{type,people:result});
 }
 async function follow(req,res) {
+  const db=sql();
+  const user=await requireUser(req,res);if(!user)return;
+  if(req.method==="GET" && clean(req.query&&req.query.view,20)==="requests"){
+    const rows=await db`select fr.id,fr.requester_id as user_id,u.name,sp.username,fr.created_at
+      from public.social_follow_requests fr join social_auth."user" u on u.id=fr.requester_id
+      join public.social_profiles sp on sp.user_id=u.id
+      where fr.recipient_id=${user.id}::uuid and u."emailVerified"=true
+      and not exists(select 1 from public.social_blocks b where (b.blocker_id=${user.id}::uuid and b.blocked_id=u.id) or (b.blocker_id=u.id and b.blocked_id=${user.id}::uuid))
+      order by fr.created_at desc limit 100`;
+    return send(res,200,{requests:rows});
+  }
   if(req.method==="GET"){
-    const user=await requireUser(req,res);if(!user)return;
     const target=clean(req.query&&req.query.user_id,36);
     if(!/^[0-9a-f-]{36}$/i.test(target))return send(res,400,{error:"Invalid profile."});
-    const rows=await sql()`select 1 from public.social_follows where follower_id=${user.id}::uuid and followed_id=${target}::uuid limit 1`;
-    return send(res,200,{following:!!rows.length});
+    const rows=await db`select sp.is_private,
+      exists(select 1 from public.social_follows f where f.follower_id=${user.id}::uuid and f.followed_id=sp.user_id) as following,
+      exists(select 1 from public.social_follow_requests fr where fr.requester_id=${user.id}::uuid and fr.recipient_id=sp.user_id) as request_pending
+      from public.social_profiles sp join social_auth."user" u on u.id=sp.user_id where sp.user_id=${target}::uuid and u."emailVerified"=true`;
+    if(!rows.length)return send(res,404,{error:"Profile not found."});
+    return send(res,200,{following:rows[0].following,request_pending:rows[0].request_pending,is_private:rows[0].is_private===true});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed."});}
-  const user=await requireUser(req,res);if(!user)return;
-  const target=clean(req.body&&req.body.user_id,36);
+  const target=clean(req.body&&req.body.user_id,36),action=clean(req.body&&req.body.action,12),requestId=clean(req.body&&req.body.request_id,36);
+  if(action==="accept"||action==="decline"){
+    if(!/^[0-9a-f-]{36}$/i.test(requestId))return send(res,400,{error:"Invalid follow request."});
+    const pending=await db`select requester_id from public.social_follow_requests where id=${requestId}::uuid and recipient_id=${user.id}::uuid`;
+    if(!pending.length)return send(res,404,{error:"Follow request not found."});
+    const peer=pending[0].requester_id;
+    const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${peer}::uuid) or (blocker_id=${peer}::uuid and blocked_id=${user.id}::uuid) limit 1`;
+    if(blocked.length){await db`delete from public.social_follow_requests where id=${requestId}::uuid and recipient_id=${user.id}::uuid`;return send(res,403,{error:"This follow request is unavailable because one account has blocked the other."});}
+    await db`delete from public.social_follow_requests where id=${requestId}::uuid and recipient_id=${user.id}::uuid`;
+    if(action==="accept"){
+      await db`insert into public.social_follows(follower_id,followed_id) values(${peer}::uuid,${user.id}::uuid) on conflict do nothing`;
+      await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+        select ${peer}::uuid,${user.id}::uuid,'follow',${user.id}::uuid,${clean(user.name,80)} || ' accepted your follow request.'
+        where coalesce((select friend_requests from public.social_notification_preferences where user_id=${peer}::uuid),true)`;
+      return send(res,200,{accepted:true});
+    }
+    return send(res,200,{declined:true});
+  }
   if(!/^[0-9a-f-]{36}$/i.test(target)||target===user.id)return send(res,400,{error:"Invalid profile."});
-  const db=sql();
-  const targetUser=await db`select id from social_auth."user" where id=${target}::uuid`;
+  const targetUser=await db`select u.id,sp.is_private from social_auth."user" u join public.social_profiles sp on sp.user_id=u.id where u.id=${target}::uuid and u."emailVerified"=true`;
   if(!targetUser.length)return send(res,404,{error:"Profile not found."});
   const blocked=await db`select 1 from public.social_blocks where (blocker_id=${user.id}::uuid and blocked_id=${target}::uuid) or (blocker_id=${target}::uuid and blocked_id=${user.id}::uuid) limit 1`;
   if(blocked.length)return send(res,403,{error:"You cannot follow this profile."});
   const deleted=await db`delete from public.social_follows where follower_id=${user.id}::uuid and followed_id=${target}::uuid returning follower_id`;
-  if(!deleted.length){
-    const inserted=await db`insert into public.social_follows(follower_id,followed_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing returning follower_id`;
-    if(inserted.length){
-      await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
-        select ${target}::uuid,${user.id}::uuid,'follow',${user.id}::uuid,${clean(user.name,80)} || ' started following you.'
-        where coalesce((select friend_requests from public.social_notification_preferences where user_id=${target}::uuid),true)`;
-    }
+  if(deleted.length)return send(res,200,{following:false,request_pending:false});
+  const cancelled=await db`delete from public.social_follow_requests where requester_id=${user.id}::uuid and recipient_id=${target}::uuid returning id`;
+  if(cancelled.length)return send(res,200,{following:false,request_pending:false});
+  if(targetUser[0].is_private){
+    await db`insert into public.social_follow_requests(requester_id,recipient_id) values(${user.id}::uuid,${target}::uuid) on conflict(requester_id,recipient_id) do nothing`;
+    return send(res,200,{following:false,request_pending:true,is_private:true});
   }
-  return send(res,200,{following:!deleted.length});
+  const inserted=await db`insert into public.social_follows(follower_id,followed_id) values(${user.id}::uuid,${target}::uuid) on conflict do nothing returning follower_id`;
+  if(inserted.length)await db`insert into public.social_notifications(recipient_id,actor_id,notification_type,entity_id,message)
+    select ${target}::uuid,${user.id}::uuid,'follow',${user.id}::uuid,${clean(user.name,80)} || ' started following you.'
+    where coalesce((select friend_requests from public.social_notification_preferences where user_id=${target}::uuid),true)`;
+  return send(res,200,{following:!!inserted.length,request_pending:false});
 }
 async function report(req,res) {
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
@@ -448,7 +484,7 @@ async function discover(req,res){
   const q=clean(req.query&&req.query.q,60).replace(/[\\%_]/g," ").replace(/\s+/g," ").trim();
   if(q.length<2)return send(res,200,{members:[]});
   const db=sql();
-  const rows=await db`SELECT u.id AS user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,
+  const rows=await db`SELECT u.id AS user_id,u.name,sp.username,sp.bio,sp.avatar_object_key,sp.is_private,\n    EXISTS(SELECT 1 FROM public.social_follows f WHERE f.follower_id=${user.id}::uuid AND f.followed_id=u.id) AS is_following,\n    EXISTS(SELECT 1 FROM public.social_follow_requests fr WHERE fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) AS follow_request_pending,
     EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) OR (fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid))) AS already_friends,
     EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=${user.id}::uuid AND fr.recipient_id=u.id) AS request_pending,
     EXISTS(SELECT 1 FROM public.social_friend_requests fr WHERE fr.status='pending' AND fr.requester_id=u.id AND fr.recipient_id=${user.id}::uuid) AS incoming_request
