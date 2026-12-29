@@ -33,7 +33,7 @@ $("accountNumber").addEventListener("input",invalidateBankVerification);
 $("verifyBank").addEventListener("click",async()=>{
  const account=$("accountNumber").value.trim(),bankCode=$("bankSelect").value,b=$("verifyBank");
  invalidateBankVerification();
- if(!/^\\d{10}$/.test(account)||!bankCode){$("bankStatus").textContent="Choose a bank and enter a valid 10-digit account number.";return;}
+ if(!/^\d{10}$/.test(account)||!bankCode){$("bankStatus").textContent="Choose a bank and enter a valid 10-digit account number.";return;}
  b.disabled=true;$("bankStatus").textContent="Verifying account securely with Paystack…";
  try{const r=await fetch("/api/social/creator-monetization",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"resolve_bank",account_number:account,bank_code:bankCode})});const d=await r.json();if(!r.ok)throw Error(d.error||"Could not verify account.");verifiedBank={account,bankCode,accountName:d.account_name};$("resolvedName").textContent="Verified account name: "+d.account_name+" · ending "+d.account_last4;$("confirmBankName").disabled=false;$("saveBank").disabled=true;$("bankStatus").textContent="Check the name carefully, then confirm it below.";}
  catch(e){$("bankStatus").textContent=e.message;}
