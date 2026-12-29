@@ -4,7 +4,7 @@ const CONTEXT_TTL_SECONDS = 60;
 
 function getContextSecret() {
   const value = process.env.CALLER_CONTEXT_HMAC_SECRET;
-  if (!value || !/^[a-f0-9]{64,}$/.test(value)) {
+  if (!value || !/^[a-f0-9]{64}$/.test(value)) {
     const error = new Error("CALLER context signing is not configured.");
     error.code = "CALLER_CONTEXT_NOT_CONFIGURED";
     throw error;
