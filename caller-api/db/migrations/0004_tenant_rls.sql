@@ -2,19 +2,32 @@
 -- Runtime context is transaction-local and must be populated only after JWT verification.
 -- This is defense in depth against unscoped application queries; never expose DB credentials to clients.
 
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'caller_accounts','caller_audit_events','caller_auth_identities','caller_calls',
-    'caller_idempotency_keys','caller_ledger_accounts','caller_ledger_entries',
-    'caller_ledger_journals','caller_payment_events','caller_payment_transactions',
-    'caller_route_config','caller_voice_events','caller_wallet_accounts'
-  ] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-  END LOOP;
-END $$;
+ALTER TABLE public.caller_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_accounts FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_audit_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_audit_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_auth_identities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_auth_identities FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_calls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_calls FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_idempotency_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_idempotency_keys FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_accounts FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_entries FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_journals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_ledger_journals FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_payment_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_payment_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_payment_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_payment_transactions FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_route_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_route_config FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_voice_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_voice_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_wallet_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caller_wallet_accounts FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY caller_accounts_select_own ON public.caller_accounts
   FOR SELECT TO caller_runtime
