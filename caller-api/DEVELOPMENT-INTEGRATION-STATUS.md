@@ -11,6 +11,7 @@ Updated: 2026-12-29
 - Database: `callerdb`
 - PostgreSQL: 18
 - 13 CALLER application tables created by `db/migrations/0001_caller_core_schema.sql`.
+- `db/migrations/0002_ledger_integrity.sql` adds database guards for balanced posted journals and immutable posted journals/entries.
 - Migration was first prepared on a temporary Neon branch, inspected, then applied only to the dedicated CALLER development branch.
 
 ## Managed Better Auth
@@ -27,7 +28,7 @@ Updated: 2026-12-29
 ## Code added on `feature/caller-backend-integration`
 
 - CALLER API database pool and Neon JWT verifier.
-- Authenticated account bootstrap that maps issuer + subject to a new internal account and creates an empty NGN wallet.
+- Authenticated account bootstrap that maps issuer + subject to a new internal account and creates an empty NGN wallet; new accounts now start `pending` rather than `active`.
 - Read-only wallet balance endpoint.
 - Quote endpoint that checks approved route configuration and fails closed when the route is disabled.
 - Call endpoint that remains disabled and returns 503.
@@ -47,7 +48,7 @@ The `caller_route_config` table contains Nigeria (NG) and Morocco (MA). Both rou
 3. Test the same-site auth proxy, cookies, OTP flow, session persistence and token refresh on iOS Safari and desktop browsers.
 4. Implement/verify native iOS and Android secure token storage.
 5. Enforce row ownership, roles and account status on every API operation; add RLS or another proven tenant-isolation boundary.
-6. Add balanced, immutable, atomic ledger posting and reservation/settlement/refund procedures, with PostgreSQL concurrency tests.
+6. Extend the ledger guards into atomic reservation/settlement/refund procedures and run PostgreSQL concurrency tests. The current migration enforces balanced posted journals and prevents changes to posted journals/entries; a transaction-level check confirmed that unbalanced posting and posted-entry edits are rejected.
 7. Implement a dedicated CALLER Paystack adapter with signature verification, provider transaction lookup, idempotency and reconciliation. Do not alter existing YSCMT Paystack settings or webhooks.
 8. Implement Twilio outbound call creation, signed callbacks, fraud controls, call reconciliation and encrypted destination storage.
 9. Confirm real NG and MA carrier rates, caller-ID rules, taxes, local legal/operator obligations and Twilio Voice Geo Permissions.
