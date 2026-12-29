@@ -39,6 +39,7 @@ async function openThread(id,quiet=false){
  const wasAtBottom=previous?previous.scrollHeight-previous.clientHeight-previous.scrollTop<48:true;
  const d=await api("/api/social/messages?conversation_id="+encodeURIComponent(id));
  if(requestVersion!==threadRequestVersion||activeConversationId!==id)return;
+ const oldDraft=el("threadReplyText");const draftValue=oldDraft?oldDraft.value:"";const draftFocused=oldDraft&&document.activeElement===oldDraft;const draftStart=oldDraft?oldDraft.selectionStart:null;const draftEnd=oldDraft?oldDraft.selectionEnd:null;
  el("thread").dataset.conversationId=id;
  el("thread").innerHTML='<h3>Conversation</h3><div class="message-list" aria-live="polite">'+(d.messages.length?d.messages.map(m=>'<article class="message-bubble'+(m.is_mine?' mine':'')+'"><div class="message-meta"><b>'+esc(m.sender_name)+'</b><time>'+new Date(m.created_at).toLocaleString()+'</time>'+(m.is_mine&&m.read_at?'<span>Read</span>':'')+'</div><div class="message-body">'+esc(m.body)+'</div></article>').join(''):'<div class="message-empty">No messages in this conversation yet.</div>')+'</div>';
  const updated=el("thread").querySelector(".message-list");
@@ -46,6 +47,7 @@ async function openThread(id,quiet=false){
  activeThreadRecipientId=d.other_user_id||null;
  const composer=activeThreadRecipientId?'<form id="threadReply" class="message-compose"><input class="field" id="threadReplyText" maxlength="5000" autocomplete="off" placeholder="Write a message…" aria-label="Write a message" required><button class="btn primary" data-thread-send type="submit">Send</button></form>':"";
  el("thread").insertAdjacentHTML("beforeend",composer);
+ const restored=el("threadReplyText");if(restored){restored.value=draftValue;if(draftFocused){restored.focus();if(draftStart!==null&&draftEnd!==null)restored.setSelectionRange(draftStart,draftEnd);}}
  if(!quiet)await loadConversations();
 }
 async function pollMessenger(){if(messengerPolling||document.visibilityState!=="visible")return;messengerPolling=true;try{if(activeConversationId){await openThread(activeConversationId,true);await loadConversations();}else{await loadConversations();}await loadNotifications();el("messageSync").textContent="Messages and notifications updated just now · Automatic refresh every 7 seconds";}catch(e){el("messageSync").textContent="Could not refresh messages. We will try again shortly.";}finally{messengerPolling=false;}}
