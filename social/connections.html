@@ -30,13 +30,15 @@ async function loadNotifications(){
  }).join(""):'<p class="muted">No notifications yet. Friend requests, reactions and comments will appear here.</p>';
 }
 async function loadConversations(){const d=await api("/api/social/messages");el("conversations").innerHTML=d.conversations.length?d.conversations.map(x=>'<div class="row"><span><b>'+esc(x.other_name||"Friend")+'</b>'+(Number(x.unread_count)>0?'<span class="unread-pill" aria-label="'+Number(x.unread_count)+' unread messages">'+Number(x.unread_count)+'</span>':'')+'<br><small class="muted">'+esc(x.last_message||"No messages yet")+'</small><br><small class="muted">'+new Date(x.updated_at).toLocaleString()+'</small></span><button class="btn" data-open="'+esc(x.conversation_id)+'" aria-label="Open conversation with '+esc(x.other_name||"friend")+'">Open</button></div>').join(""):'<div class="message-empty">No conversations yet. Add a friend and send your first message.</div>';}
-let activeConversationId=null;let messengerPolling=false;
+let activeConversationId=null;let messengerPolling=false;let threadRequestVersion=0;
 async function openThread(id,quiet=false){
  activeConversationId=id;
+ const requestVersion=++threadRequestVersion;
  const previous=el("thread").querySelector(".message-list");
  const previousTop=previous?previous.scrollTop:0;
  const wasAtBottom=previous?previous.scrollHeight-previous.clientHeight-previous.scrollTop<48:true;
  const d=await api("/api/social/messages?conversation_id="+encodeURIComponent(id));
+ if(requestVersion!==threadRequestVersion||activeConversationId!==id)return;
  el("thread").dataset.conversationId=id;
  el("thread").innerHTML='<h3>Conversation</h3><div class="message-list" aria-live="polite">'+(d.messages.length?d.messages.map(m=>'<article class="message-bubble"><div class="message-meta"><b>'+esc(m.sender_name)+'</b><time>'+new Date(m.created_at).toLocaleString()+'</time>'+(m.read_at?'<span>Read</span>':'')+'</div><div class="message-body">'+esc(m.body)+'</div></article>').join(''):'<div class="message-empty">No messages in this conversation yet.</div>')+'</div>';
  const updated=el("thread").querySelector(".message-list");
