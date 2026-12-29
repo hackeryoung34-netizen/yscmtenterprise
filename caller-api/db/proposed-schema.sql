@@ -101,9 +101,18 @@ DECLARE
   credit_total numeric;
   line_count bigint;
 BEGIN
-  target_journal_id := COALESCE(NEW.journal_id, OLD.journal_id);
-  IF target_journal_id IS NULL THEN
-    target_journal_id := COALESCE(NEW.id, OLD.id);
+  IF TG_TABLE_NAME = 'caller_ledger_journals' THEN
+    IF TG_OP = 'DELETE' THEN
+      target_journal_id := OLD.id;
+    ELSE
+      target_journal_id := NEW.id;
+    END IF;
+  ELSE
+    IF TG_OP = 'DELETE' THEN
+      target_journal_id := OLD.journal_id;
+    ELSE
+      target_journal_id := NEW.journal_id;
+    END IF;
   END IF;
 
   SELECT status INTO target_status
@@ -149,9 +158,9 @@ DECLARE
   target_status text;
 BEGIN
   IF TG_TABLE_NAME = 'caller_ledger_journals' THEN
-    target_id := COALESCE(OLD.id, NEW.id);
+    target_id := OLD.id;
   ELSE
-    target_id := COALESCE(OLD.journal_id, NEW.journal_id);
+    target_id := OLD.journal_id;
   END IF;
 
   SELECT status INTO target_status
