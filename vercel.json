@@ -21,12 +21,20 @@
   "outputDirectory": ".",
   "rewrites": [
     {
-      "source": "/caller",
-      "destination": "/caller/index.html"
+      "source": "/api/caller-auth/:path*",
+      "destination": "https://yscmt-caller.vercel.app/api/caller-auth/:path*"
     },
     {
-      "source": "/caller/",
-      "destination": "/caller/index.html"
+      "source": "/api/caller/:path*",
+      "destination": "https://yscmt-caller.vercel.app/api/caller/:path*"
+    },
+    {
+      "source": "/caller",
+      "destination": "https://yscmt-caller.vercel.app/caller/"
+    },
+    {
+      "source": "/caller/:path*",
+      "destination": "https://yscmt-caller.vercel.app/caller/:path*"
     },
     {
       "source": "/api/social/auth",
