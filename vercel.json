@@ -287,6 +287,14 @@
     {
       "source": "/api/social/creator-monetization-admin",
       "destination": "/api/revenue?route=social&action=creator-monetization-admin"
+    },
+    {
+      "source": "/api/paystack/transfers/approval/live",
+      "destination": "/api/revenue?route=social&action=paystack-transfer-approval-live"
+    },
+    {
+      "source": "/api/paystack/transfers/approval/test",
+      "destination": "/api/revenue?route=social&action=paystack-transfer-approval-test"
     }
   ],
   "crons": [
