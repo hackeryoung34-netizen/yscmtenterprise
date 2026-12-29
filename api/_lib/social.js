@@ -352,6 +352,13 @@ async function report(req,res) {
 async function block(req,res) {
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
+  if(req.method==="GET" && clean(req.query&&req.query.view,20)==="banks"){
+    try{
+      const data=await paystackApi("/bank?currency=NGN");
+      const banks=Array.isArray(data)?data.filter(b=>b&&b.code&&b.name).map(b=>({name:String(b.name),code:String(b.code)})):[];
+      return send(res,200,{banks});
+    }catch(error){return send(res,503,{error:"Nigerian bank list is temporarily unavailable."});}
+  }
   if(req.method==="GET"){
     const rows=await db`select b.blocked_id as user_id,u.name,sp.username,b.created_at from public.social_blocks b join social_auth."user" u on u.id=b.blocked_id left join public.social_profiles sp on sp.user_id=u.id where b.blocker_id=${user.id}::uuid order by b.created_at desc limit 200`;
     return send(res,200,{blocked_users:rows});
@@ -669,6 +676,19 @@ async function authHandler(req,res) {
   req.url="/api/social/auth"+(path?"/"+path:"")+(params.size?"?"+params.toString():"");
   return toNodeHandler(auth)(req,res);
 }
+async function paystackApi(path,options={}) {
+  const key=process.env.PAYSTACK_SECRET_KEY||"";
+  if(!key)throw new Error("Paystack transfer credentials are not configured.");
+  const response=await fetch("https://api.paystack.co"+path,{
+    ...options,
+    headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json",...(options.headers||{})}
+  });
+  let data={};try{data=await response.json();}catch{}
+  if(!response.ok||data.status!==true)throw new Error("Paystack could not complete the bank verification request.");
+  return data.data;
+}
+function normalizedAccountName(value){return String(value||"").trim().replace(/\\s+/g," ").toLocaleLowerCase("en");}
+
 async function creatorMonetization(req,res) {
   const user=await requireUser(req,res);if(!user)return;
   const db=sql();
@@ -684,12 +704,43 @@ async function creatorMonetization(req,res) {
     const history=await db`select id,source,creator_share_minor,currency,status,created_at
       from public.social_creator_revenue where creator_id=${user.id}::uuid
       order by created_at desc limit 20`;
+    const bankRows=await db`select account_name,bank_name,account_last4,updated_at from public.social_creator_payout_recipients where creator_id=${user.id}::uuid limit 1`;
     const followerCount=Number(rows[0].followers||0);
     const earned=Math.max(0,Number(revenue[0].earned_minor||0)-Number(revenue[0].reversed_minor||0));
     const committed=Number(revenue[0].committed_payout_minor||0);
-    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},history,payouts_enabled:false});
+    return send(res,200,{followers:followerCount,threshold:100000,eligible:followerCount>=100000,application:rows[0].status?{status:rows[0].status,revenue_share_percent:Number(rows[0].revenue_share_percent),applied_at:rows[0].applied_at,review_note:rows[0].review_note}:null,revenue_share_percent:50,earnings:{earned_minor:earned,committed_payout_minor:committed,available_minor:Math.max(0,earned-committed),currency:"NGN"},history,bank_account:bankRows[0]||null,payouts_enabled:false});
   }
   if(req.method==="POST"){
+    const action=clean(req.body&&req.body.action,24);
+    if(action==="resolve_bank"){
+      const account=clean(req.body&&req.body.account_number,10),bankCode=clean(req.body&&req.body.bank_code,12);
+      if(!/^\\d{10}$/.test(account)||!bankCode)return send(res,400,{error:"Enter a valid 10-digit Nigerian account number and choose a bank."});
+      try{
+        const resolved=await paystackApi("/bank/resolve?account_number="+encodeURIComponent(account)+"&bank_code="+encodeURIComponent(bankCode));
+        if(!resolved||!resolved.account_name||String(resolved.account_number||"")!==account)return send(res,422,{error:"Paystack could not verify this bank account."});
+        return send(res,200,{account_name:String(resolved.account_name),account_last4:account.slice(-4)});
+      }catch(error){return send(res,422,{error:error.message||"Could not verify this bank account."});}
+    }
+    if(action==="save_bank"){
+      const account=clean(req.body&&req.body.account_number,10),bankCode=clean(req.body&&req.body.bank_code,12);
+      const confirmedName=clean(req.body&&req.body.confirmed_account_name,120);
+      if(!/^\\d{10}$/.test(account)||!bankCode||!confirmedName)return send(res,400,{error:"Verify the bank account and confirm its registered name first."});
+      try{
+        const resolved=await paystackApi("/bank/resolve?account_number="+encodeURIComponent(account)+"&bank_code="+encodeURIComponent(bankCode));
+        if(!resolved||String(resolved.account_number||"")!==account||normalizedAccountName(resolved.account_name)!==normalizedAccountName(confirmedName))
+          return send(res,409,{error:"The verified account name changed. Please verify the account again."});
+        const recipient=await paystackApi("/transferrecipient",{method:"POST",body:JSON.stringify({
+          type:"nuban",name:String(resolved.account_name),email:String(user.email||""),account_number:account,bank_code:bankCode,currency:"NGN"
+        })});
+        if(!recipient||!recipient.recipient_code||!recipient.details)return send(res,502,{error:"Paystack did not return a valid transfer recipient."});
+        const bankName=clean(recipient.details.bank_name,120)||"Nigerian bank";
+        const rows=await db`insert into public.social_creator_payout_recipients(creator_id,recipient_code,account_name,bank_name,bank_code,account_last4)
+          values(${user.id}::uuid,${String(recipient.recipient_code)},${String(resolved.account_name)},${bankName},${bankCode},${account.slice(-4)})
+          on conflict(creator_id) do update set recipient_code=excluded.recipient_code,account_name=excluded.account_name,bank_name=excluded.bank_name,bank_code=excluded.bank_code,account_last4=excluded.account_last4,updated_at=now()
+          returning account_name,bank_name,account_last4,updated_at`;
+        return send(res,200,{bank_account:rows[0],saved:true});
+      }catch(error){console.error("[YSCMT creator bank setup]",error&&error.message?error.message:"Bank setup failed");return send(res,503,{error:"Could not securely save this payout account. Please try again."});}
+    }
     const followers=await db`select count(*)::bigint as total from public.social_follows f join social_auth."user" u on u.id=f.follower_id where f.followed_id=${user.id}::uuid and u."emailVerified"=true`;
     const count=Number(followers[0].total||0);
     if(count<100000)return send(res,403,{error:"You need at least 100,000 verified followers to apply.",followers:count,threshold:100000});
