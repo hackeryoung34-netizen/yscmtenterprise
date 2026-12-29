@@ -26,7 +26,7 @@ function makeIdentityAssertion({ issuer, subject, now = Math.floor(Date.now() / 
 }
 
 function makeAccountAssertion({ accountId, issuer, subject, now = Math.floor(Date.now() / 1000) }) {
-  if (!accountId || !issuer || !subject || /[|\r\n]/.test(issuer) || /[|\r\n]/.test(subject)) {
+  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId) || !issuer || !subject || /[|\r\n]/.test(issuer) || /[|\r\n]/.test(subject)) {
     throw new Error("Invalid CALLER account context.");
   }
   const expiresAt = now + CONTEXT_TTL_SECONDS;
