@@ -5,6 +5,8 @@ on:
     paths:
       - "api/_lib/caller-context.js"
       - "caller-api/test/**"
+      - "caller-app/api/_lib/caller-context.js"
+      - "caller-app/caller-api/test/**"
       - ".github/workflows/caller-security-tests.yml"
   push:
     branches:
@@ -12,6 +14,8 @@ on:
     paths:
       - "api/_lib/caller-context.js"
       - "caller-api/test/**"
+      - "caller-app/api/_lib/caller-context.js"
+      - "caller-app/caller-api/test/**"
       - ".github/workflows/caller-security-tests.yml"
 
 permissions:
@@ -27,5 +31,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test HMAC context signer
+      - name: Test original context signer
         run: node --test caller-api/test/caller-context.test.mjs
+      - name: Test isolated CALLER context signer
+        run: node --test caller-app/caller-api/test/caller-context.test.mjs
