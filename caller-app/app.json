@@ -22,7 +22,11 @@
       "name": "YSCMT Caller",
       "shortName": "YSCMT Caller",
       "themeColor": "#071A2B",
-      "backgroundColor": "#F4F8FC"
+      "backgroundColor": "#F4F8FC",
+      "output": "single"
+    },
+    "experiments": {
+      "baseUrl": "/caller"
     }
   }
 }
