@@ -687,7 +687,7 @@ async function paystackApi(path,options={}) {
   if(!response.ok||data.status!==true)throw new Error("Paystack could not complete the bank verification request.");
   return data.data;
 }
-function normalizedAccountName(value){return String(value||"").trim().replace(/\\s+/g," ").toLocaleLowerCase("en");}
+function normalizedAccountName(value){return String(value||"").trim().replace(/\s+/g," ").toLocaleLowerCase("en");}
 
 async function creatorMonetization(req,res) {
   const user=await requireUser(req,res);if(!user)return;
