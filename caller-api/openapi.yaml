@@ -1,0 +1,237 @@
+openapi: 3.1.0
+info:
+  title: YSCMT CALLER API
+  version: 0.1.0
+  description: >
+    Contract draft only. No production API is deployed. All financial and call
+    state must be authoritative on the server. Provider credentials must never
+    be sent to clients.
+servers:
+  - url: https://api.example.invalid
+    description: Placeholder only; replace after an approved deployment.
+security:
+  - bearerAuth: []
+paths:
+  /v1/health:
+    get:
+      security: []
+      summary: Basic service health
+      responses:
+        '200':
+          description: Service is reachable; does not imply voice-provider readiness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/me:
+    get:
+      summary: Current authenticated account
+      responses:
+        '200':
+          description: Account profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/calls/quote:
+    post:
+      summary: Obtain a server-calculated call estimate
+      description: >
+        Quote only. A quote does not reserve funds or initiate a call. The
+        server selects the route and returns the complete applicable tariff.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [destination]
+              properties:
+                destination:
+                  type: string
+                  description: E.164 destination number, validated server-side.
+                  pattern: '^\\+[1-9][0-9]{7,14}$'
+      responses:
+        '200':
+          description: Price estimate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallQuote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Destination or route is not supported.
+  /v1/calls:
+    post:
+      summary: Request an outbound call
+      description: >
+        Not enabled until provider, regulatory, KYC, fraud, wallet reservation,
+        signed callback and reconciliation controls are implemented and tested.
+        The server must re-price and reserve funds atomically before provider
+        initiation. Client-supplied prices are never trusted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [destination, idempotencyKey]
+              properties:
+                destination:
+                  type: string
+                  pattern: '^\\+[1-9][0-9]{7,14}$'
+                idempotencyKey:
+                  type: string
+                  minLength: 16
+                  maxLength: 128
+      responses:
+        '202':
+          description: Call request accepted for processing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Duplicate idempotency key or insufficient available balance.
+        '422':
+          description: Destination, account or route is not eligible.
+        '503':
+          description: Calling is disabled or no approved provider route is available.
+  /v1/calls/{callId}:
+    get:
+      summary: Read call status
+      parameters:
+        - in: path
+          name: callId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Call status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Call not found or not accessible to this account.
+  /v1/wallet:
+    get:
+      summary: Read wallet balance
+      description: Balance is calculated from the server-side immutable ledger.
+      responses:
+        '200':
+          description: Wallet summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid request.
+    Unauthorized:
+      description: Authentication required or token invalid.
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, callingEnabled]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        callingEnabled:
+          type: boolean
+          const: false
+          description: Must remain false until production readiness is approved.
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, status, kycStatus]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        status:
+          type: string
+          enum: [active, restricted, suspended]
+        kycStatus:
+          type: string
+          enum: [not_started, pending, verified, rejected]
+    CallQuote:
+      type: object
+      additionalProperties: false
+      required: [currency, estimatedPerMinuteMinor, estimatedTotalMinor, taxIncluded, expiresAt]
+      properties:
+        currency:
+          type: string
+          const: NGN
+        estimatedPerMinuteMinor:
+          type: integer
+          minimum: 0
+          description: Kobo per minute, calculated from an approved live tariff.
+        estimatedTotalMinor:
+          type: integer
+          minimum: 0
+        taxIncluded:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+    Call:
+      type: object
+      additionalProperties: false
+      required: [id, status, destinationMasked, createdAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [queued, ringing, in_progress, completed, failed, cancelled]
+        destinationMasked:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        durationSeconds:
+          type: integer
+          minimum: 0
+        chargedMinor:
+          type: integer
+          minimum: 0
+    Wallet:
+      type: object
+      additionalProperties: false
+      required: [currency, availableMinor, pendingMinor]
+      properties:
+        currency:
+          type: string
+          const: NGN
+        availableMinor:
+          type: integer
+          minimum: 0
+          description: Kobo.
+        pendingMinor:
+          type: integer
+          minimum: 0
+          description: Kobo reserved for unsettled transactions.
