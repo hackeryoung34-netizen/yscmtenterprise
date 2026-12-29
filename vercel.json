@@ -21,6 +21,14 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/caller",
+      "destination": "/caller/index.html"
+    },
+    {
+      "source": "/caller/",
+      "destination": "/caller/index.html"
+    },
+    {
       "source": "/api/social/auth",
       "destination": "/api/revenue?route=social&action=auth"
     },
