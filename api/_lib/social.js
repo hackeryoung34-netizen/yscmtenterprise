@@ -832,7 +832,87 @@ async function creatorMonetizationAdmin(req,res) {
           where p.id=${payoutId}::uuid
             and p.creator_id=r.creator_id and p.creator_id=a.user_id
             and p.status='approved' and p.currency='NGN' and p.amount_minor>=100000
-            and p.payout_reference ~ '^[a-zA-Z0-9_-]{16,50}
+            and p.payout_reference ~ '^[a-zA-Z0-9_-]{16,50}$'
+            and p.transfer_initiated_at is null and p.transfer_status is null
+            and r.recipient_code<>'' and a.status='approved'
+          returning p.id,p.creator_id,p.amount_minor,p.currency,p.payout_reference,r.recipient_code`;
+      }catch(error){
+        console.error("[YSCMT creator transfer claim]",error&&error.message?error.message:"Could not reserve payout");
+        return send(res,503,{error:"Could not safely reserve this payout for transfer."});
+      }
+      if(!claimed.length)return send(res,409,{error:"This payout is not eligible for transfer, or a transfer has already been started. Check its current status before retrying."});
+      const payout=claimed[0];
+      let transfer;
+      try{
+        transfer=await paystackApi("/transfer",{method:"POST",body:JSON.stringify({
+          source:"balance",amount:Number(payout.amount_minor),recipient:String(payout.recipient_code),
+          reference:String(payout.payout_reference),currency:"NGN",
+          reason:"YSCMT creator earnings withdrawal"
+        })});
+      }catch(error){
+        await db`update public.social_creator_payouts set transfer_status='initiation_unknown',
+          transfer_updated_at=now(),transfer_failure_reason='Paystack response could not be confirmed; reconcile in Paystack before retrying.'
+          where id=${payout.id}::uuid and transfer_status='initiating'`;
+        console.error("[YSCMT creator transfer initiation]",error&&error.message?error.message:"Paystack initiation result unknown");
+        return send(res,502,{error:"Paystack did not return a confirmed response. This payout is locked against duplicate transfers; reconcile its reference in Paystack before any retry."});
+      }
+      const responseReference=clean(transfer&&transfer.reference,50);
+      const transferCode=clean(transfer&&transfer.transfer_code,80);
+      const transferId=Number(transfer&&transfer.id);
+      const transferStatus=clean(transfer&&transfer.status,24).toLowerCase();
+      const domain=clean(transfer&&transfer.domain,12).toLowerCase();
+      if(responseReference!==payout.payout_reference||Number(transfer&&transfer.amount)!==Number(payout.amount_minor)||
+         clean(transfer&&transfer.currency,3).toUpperCase()!=="NGN"||clean(transfer&&transfer.source,20)!=="balance"||
+         domain!=="live"||!/^TRF_[A-Za-z0-9]+$/.test(transferCode)||
+         !Number.isSafeInteger(transferId)||transferId<1||!["pending","otp","success"].includes(transferStatus)){
+        await db`update public.social_creator_payouts set transfer_status='initiation_unknown',
+          transfer_code=${/^TRF_[A-Za-z0-9]+$/.test(transferCode)?transferCode:null},
+          transfer_id=${Number.isSafeInteger(transferId)&&transferId>0?transferId:null},
+          transfer_updated_at=now(),transfer_failure_reason='Paystack response did not match the reserved payout; manual reconciliation required.'
+          where id=${payout.id}::uuid and transfer_status='initiating'`;
+        return send(res,502,{error:"Paystack returned details that did not match this payout. The request is locked for manual reconciliation; do not retry it."});
+      }
+      const saved=await db`update public.social_creator_payouts set transfer_code=${transferCode},
+        transfer_id=${transferId},transfer_status=${transferStatus},transfer_updated_at=now()
+        where id=${payout.id}::uuid and transfer_status='initiating' and payout_reference=${responseReference}
+        returning id,status,amount_minor,currency,payout_reference,transfer_code,transfer_id,transfer_status`;
+      if(!saved.length)return send(res,409,{error:"Transfer was sent to Paystack but its result could not be saved. Reconcile the reference in Paystack; do not retry."});
+      return send(res,200,{payout:saved[0],message:transferStatus==="otp"?"Paystack requires the business OTP before processing. Enter the OTP to finalize this transfer.":"Transfer request accepted by Paystack. Final payment will be confirmed by the Paystack webhook."});
+    }
+    if(action==="finalize_payout"){
+      const payoutId=clean(body.payout_id,36),otp=clean(body.otp,8);
+      if(!/^[0-9a-f-]{36}$/i.test(payoutId)||!/^\d{4,8}$/.test(otp))return send(res,400,{error:"Enter the valid Paystack OTP for this payout."});
+      const rows=await db`select id,payout_reference,amount_minor,transfer_code,transfer_id
+        from public.social_creator_payouts
+        where id=${payoutId}::uuid and status='approved' and currency='NGN'
+          and transfer_status='otp' and transfer_initiated_at is not null
+          and transfer_code ~ '^TRF_[A-Za-z0-9]+$'
+        limit 1`;
+      if(!rows.length)return send(res,409,{error:"This payout is not waiting for an OTP."});
+      const payout=rows[0];
+      let transfer;
+      try{
+        transfer=await paystackApi("/transfer/finalize_transfer",{method:"POST",body:JSON.stringify({transfer_code:payout.transfer_code,otp})});
+      }catch(error){
+        console.error("[YSCMT creator transfer OTP]",error&&error.message?error.message:"OTP finalization failed");
+        return send(res,422,{error:"Paystack could not finalize this transfer. Check the OTP and try again if it has not expired."});
+      }
+      const responseReference=clean(transfer&&transfer.reference,50),status=clean(transfer&&transfer.status,24).toLowerCase();
+      const transferId=Number(transfer&&transfer.id);
+      if(responseReference!==payout.payout_reference||Number(transfer&&transfer.amount)!==Number(payout.amount_minor)||
+         clean(transfer&&transfer.currency,3).toUpperCase()!=="NGN"||clean(transfer&&transfer.domain,12).toLowerCase()!=="live"||
+         !["pending","success"].includes(status)||!Number.isSafeInteger(transferId)||transferId<1||
+         clean(transfer&&transfer.transfer_code,80)!==payout.transfer_code){
+        return send(res,502,{error:"Paystack's OTP response did not match this payout. Check the transfer in Paystack before proceeding."});
+      }
+      const saved=await db`update public.social_creator_payouts set transfer_id=${transferId},
+        transfer_status=${status},transfer_updated_at=now()
+        where id=${payout.id}::uuid and transfer_status='otp' and transfer_code=${payout.transfer_code}
+        returning id,status,amount_minor,currency,payout_reference,transfer_code,transfer_id,transfer_status`;
+      if(!saved.length)return send(res,409,{error:"The transfer was finalized but its state changed. Reconcile it in Paystack."});
+      return send(res,200,{payout:saved[0],message:"OTP accepted. Paystack is processing the transfer; the webhook will confirm the final result."});
+    }
+    if(action==="review_payout"){
       const payoutId=clean(body.payout_id,36),decision=clean(body.status,16),note=clean(body.note,500);
       if(!/^[0-9a-f-]{36}$/i.test(payoutId)||!["approved","rejected"].includes(decision))return send(res,400,{error:"Invalid payout review request."});
       const rows=await db`update public.social_creator_payouts p set status=${decision},admin_note=${note||null},
