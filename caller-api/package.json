@@ -1,0 +1,13 @@
+{
+  "name": "@yscmt/caller-api-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-only domain rules and tests for YSCMT CALLER; not a deployed API server.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
