@@ -164,6 +164,7 @@ async function me(req,res) {
 async function profile(req,res) {
   const db=sql();
   if(req.method==="GET" && typeof req.query.username==="string") {
+    const viewer=await requireUser(req,res);if(!viewer)return;
     const username=clean(req.query.username,24).toLowerCase();
     if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid username."});
     const rows=await db`select u.id,u.name,u.image,sp.username,sp.bio,sp.created_at,sp.avatar_object_key,sp.cover_object_key,
@@ -254,9 +255,10 @@ async function react(req,res) {
 async function comment(req,res) {
   const db=sql();
   if(req.method==="GET"){
+    const viewer=await requireUser(req,res);if(!viewer)return;
     const postId=clean(req.query&&req.query.post_id,36);
     if(!/^[0-9a-f-]{36}$/i.test(postId))return send(res,400,{error:"A valid post is required."});
-    const viewer=await sessionFor(req),viewerId=viewer&&viewer.user&&viewer.user.emailVerified===true?viewer.user.id:null;
+    const viewerId=viewer.id;
     const visible=await db`select p.id from public.social_posts p where p.id=${postId}::uuid and p.status='published' and p.visibility='public'
       and not exists(select 1 from public.social_blocks b where
         (b.blocker_id=p.user_id and b.blocked_id=${viewerId||"00000000-0000-0000-0000-000000000000"}::uuid)
@@ -292,6 +294,7 @@ async function comment(req,res) {
 }
 async function connections(req,res) {
   if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
+  const viewer=await requireUser(req,res);if(!viewer)return;
   const username=clean(req.query&&req.query.username,24).toLowerCase();
   const type=req.query&&req.query.type==="following"?"following":"followers";
   if(!/^[a-z0-9_]{3,24}$/.test(username))return send(res,400,{error:"Invalid profile."});
