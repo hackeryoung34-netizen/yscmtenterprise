@@ -97,10 +97,12 @@ export default function AuthPanel() {
         await refreshSession();
         await connectCallerAccount();
       }
-    } catch {
+    } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : "";
+      const safeDetail = detail.replace(/[\\r\\n]+/g, " ").slice(0, 180);
       setError(mode === "signup"
-        ? "We could not create your account. Check the details and try again."
-        : "Sign-in failed. Check your email and password, then try again.");
+        ? (safeDetail ? `Account creation failed: ${safeDetail}` : "We could not create your account. Please try again.")
+        : (safeDetail ? `Sign-in failed: ${safeDetail}` : "Sign-in failed. Check your email and password, then try again."));
     } finally {
       setBusy(false);
     }
