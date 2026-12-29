@@ -2,13 +2,13 @@ module.exports = async function callerAuthProxy(req, res) {
   const base = process.env.NEON_AUTH_BASE_URL;
   let upstreamBase;
   try { upstreamBase = new URL(base); } catch { return res.status(503).json({ error: "Authentication service is not configured." }); }
-  if (upstreamBase.protocol !== "https:" || upstreamBase.username || upstreamBase.password) {
+  if (upstreamBase.protocol !== "https:" || upstreamBase.username || upstreamBase.password || upstreamBase.hash) {
     return res.status(503).json({ error: "Authentication service is not configured." });
   }
   const incoming = new URL(req.url, "https://caller.invalid");
   const prefix = "/api/caller-auth";
   const suffix = incoming.pathname.startsWith(prefix) ? incoming.pathname.slice(prefix.length) : "";
-  const target = new URL(upstreamBase.toString().replace(/\\/$/, "") + suffix + incoming.search);
+  const target = new URL(upstreamBase.toString().replace(/\/$/, "") + suffix + incoming.search);
   const headers = new Headers();
   for (const name of ["accept", "content-type", "cookie", "user-agent"]) {
     const value = req.headers[name];
@@ -19,10 +19,8 @@ module.exports = async function callerAuthProxy(req, res) {
   if (host) headers.set("origin", proto + "://" + host);
   if (host) headers.set("x-forwarded-host", host);
   let body;
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    if (req.body !== undefined && req.body !== null) {
-      body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
-    }
+  if (req.method !== "GET" && req.method !== "HEAD" && req.body !== undefined && req.body !== null) {
+    body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
   }
   try {
     const upstream = await fetch(target, { method: req.method, headers, body, redirect: "manual" });
