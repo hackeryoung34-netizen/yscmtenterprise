@@ -89,6 +89,15 @@ else{
  .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"This profile could not be loaded.");return d})
  .then(d=>{
   const p=d.profile||{};
+  if(p.is_private&&p.can_view===false){
+   const displayName=p.name||p.username||"YSCMT member";
+   document.title=displayName+" (@"+(p.username||username)+") · YSCMT";
+   root.innerHTML='<div class="cover"></div><div class="identity"><div class="name-row"><div><h1>'+esc(displayName)+'</h1><div class="handle">@'+esc(p.username||username)+'</div></div></div><div class="tip" style="margin:18px 0;padding:14px;border-radius:10px;background:#f0f6ff;color:#344054">🔒 This account is private. Request to follow to see its posts, stories and profile details.</div><div class="actions"><button class="btn btn-primary" id="connectProfile" type="button">'+(p.follow_request_pending?'Requested · Cancel':'Request to follow')+'</button><button class="btn btn-secondary" id="shareProfile" type="button">↗ Share profile</button></div></div>';
+   const connect=document.getElementById("connectProfile");
+   connect.addEventListener("click",async()=>{connect.disabled=true;try{const response=await fetch("/api/social/follow",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:p.id})});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not update follow request.");connect.textContent=data.request_pending?"Requested · Cancel":"Request to follow";}catch(error){connect.textContent=error.message||"Try again";}finally{connect.disabled=false;}});
+   const share=document.getElementById("shareProfile");if(share)share.addEventListener("click",shareProfile);
+   return;
+  }
   const displayName=p.name||p.username||"YSCMT member";
   document.title=displayName+" (@"+(p.username||username)+") · YSCMT";
   const avatar=p.avatar_url||p.image||"";
@@ -106,12 +115,12 @@ else{
    .then(r=>r.ok?r.json():null).then(async me=>{
     if(!me||!me.user||me.user.id===p.id)return;
     const status=await fetch("/api/social/follow?user_id="+encodeURIComponent(p.id),{credentials:"include"}).then(r=>r.ok?r.json():{following:false});
-    connect.textContent=status.following?"Following · Unfollow":"＋ Follow";
+    connect.textContent=status.following?"Following · Unfollow":status.request_pending?"Requested · Cancel":(p.is_private?"Request to follow":"＋ Follow");
     connect.addEventListener("click",async e=>{
      e.preventDefault();connect.disabled=true;
      try{const result=await fetch("/api/social/follow",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:p.id})});
       const data=await result.json();if(!result.ok)throw Error(data.error||"Could not update follow.");
-      connect.textContent=data.following?"Following · Unfollow":"＋ Follow";
+      connect.textContent=data.following?"Following · Unfollow":data.request_pending?"Requested · Cancel":(p.is_private?"Request to follow":"＋ Follow");
       const countNode=document.querySelector("#showFollowers strong");if(countNode){const n=Number(p.followers||0)+(data.following?1:-1);p.followers=Math.max(0,n);countNode.textContent=count(p.followers);}
      }catch(err){connect.textContent=err.message||"Try again";}finally{connect.disabled=false;}
     });
