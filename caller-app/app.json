@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "YSCMT Caller",
+    "slug": "yscmt-caller",
+    "scheme": "yscmtcaller",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ng.yscmtenterprise.caller"
+    },
+    "android": {
+      "package": "ng.yscmtenterprise.caller",
+      "adaptiveIcon": {
+        "backgroundColor": "#071A2B"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "YSCMT Caller",
+      "shortName": "YSCMT Caller",
+      "themeColor": "#071A2B",
+      "backgroundColor": "#F4F8FC"
+    }
+  }
+}
