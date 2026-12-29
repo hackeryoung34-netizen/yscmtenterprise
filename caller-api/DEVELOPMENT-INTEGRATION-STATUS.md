@@ -178,3 +178,29 @@ The adversarial test proved that transaction-local PostgreSQL custom settings ar
 - No signing secret has been generated, stored, exposed, or configured in Vercel. No environment variables were changed.
 
 Next implementation must add a locked-down database-private schema and SECURITY DEFINER verification functions with a fixed search_path, keep the HMAC key inaccessible to `caller_runtime`, and convert every customer-data policy to call the verifier rather than trusting plain GUC values. Tests must include forged account IDs, altered issuer/subject, expired assertions, replay-window limits, missing context, and attempted direct GUC spoofing. Until those tests pass, the current RLS remains defense-in-depth only and the CALLER runtime role must not be connected to customer-facing traffic.
+
+
+### HMAC-backed database tenant assertions (2026-12-29)
+
+Added `caller-api/db/migrations/0005_signed_context_rls.sql` and applied its additive changes to CALLER Development only.
+
+- Enabled the `pgcrypto` extension.
+- Created a non-public `caller_private` schema and private `context_secret` table. `caller_runtime` has no table privileges on the secret store.
+- Added SECURITY DEFINER verification functions with a fixed search_path: `caller_private.verified_identity_context()` and `caller_private.verified_account_id()`.
+- Both functions validate a SHA-256 HMAC, exact signed payload structure, issuer/subject binding, UUID format, and a 60-second expiry window.
+- Revoked PUBLIC execution and granted only the minimum function execution/schema usage to `caller_runtime`.
+- Replaced customer-data RLS policies to rely on the verified functions rather than trusting a caller-supplied account ID GUC.
+- Updated `api/caller/me.js` and `api/caller/wallet.js` to set signed identity/account payloads and signatures from the backend HMAC signer.
+
+Verification performed:
+- A test-only random secret was inserted into the Development private table, used to create a valid test signature, and deleted after the test.
+- Under `caller_runtime`, the database accepted the valid identity and account assertion and returned the expected verified account UUID.
+- A separate forged-payload test without the private signing key returned `identity_valid=false`, `verified_account_id=NULL`, and zero visible customer account/wallet/call rows.
+- Confirmed RLS policies reference the verification functions.
+- Confirmed the private secret table is not granted to `caller_runtime`; no secret remains stored.
+
+Important remaining work:
+- No production HMAC secret has been generated or configured. The API therefore fails closed until `CALLER_CONTEXT_HMAC_SECRET` is provisioned securely.
+- Need complete valid-signature tests against fixture accounts/wallets, forged account-ID and issuer/subject substitution, expired assertions, direct GUC spoof attempts, and complete account bootstrap through the API.
+- Review database ownership/function ownership and the current elevated `caller_app` role before production.
+- No Vercel environment variables, deployment, Twilio, Paystack, Student Portal, or Revenue settings were changed.
