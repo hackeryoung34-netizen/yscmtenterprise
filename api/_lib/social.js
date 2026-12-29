@@ -803,8 +803,8 @@ async function handler(req,res,action) {
     if(action==="notifications")return await notifications(req,res);
     if(action==="creator-monetization")return await creatorMonetization(req,res);
     if(action==="creator-monetization-admin")return await creatorMonetizationAdmin(req,res);
-    if(action==="paystack-transfer-approval-live")return await paystackTransferApproval(req,res,"live");
-    if(action==="paystack-transfer-approval-test")return await paystackTransferApproval(req,res,"test");
+    if(action==="paystack-approval-live")return await paystackTransferApproval(req,res,"live");
+    if(action==="paystack-approval-test")return await paystackTransferApproval(req,res,"test");
     if(action==="messages")return await messages(req,res);
     return send(res,404,{error:"YSCMT route not found."});
   } catch(error) {
