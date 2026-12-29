@@ -3,19 +3,36 @@ const { requireCallerIdentity, sendJson } = require("../_lib/caller-auth");
 
 async function getOrCreateAccount(client, identity) {
   const issuer = new URL(process.env.NEON_AUTH_BASE_URL).origin;
+  const subject = identity.userId;
+
+  // Identity context comes only from the verified Neon Auth token.
+  await client.query("SELECT set_config('app.caller_issuer', $1, true)", [issuer]);
+  await client.query("SELECT set_config('app.caller_subject', $1, true)", [subject]);
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-    issuer + ":" + identity.userId
+    issuer + ":" + subject
   ]);
 
-  const existing = await client.query(
-    `SELECT a.id, a.status, a.kyc_status, a.role, a.display_name, a.created_at
-       FROM caller_auth_identities i
-       JOIN caller_accounts a ON a.id = i.account_id
-      WHERE i.issuer = $1 AND i.subject = $2
+  const existingIdentity = await client.query(
+    `SELECT account_id
+       FROM caller_auth_identities
+      WHERE issuer = $1 AND subject = $2
       LIMIT 1`,
-    [issuer, identity.userId]
+    [issuer, subject]
   );
-  if (existing.rows[0]) return existing.rows[0];
+
+  if (existingIdentity.rows[0]) {
+    const accountId = existingIdentity.rows[0].account_id;
+    await client.query("SELECT set_config('app.caller_account_id', $1, true)", [accountId]);
+    const existing = await client.query(
+      `SELECT id, status, kyc_status, role, display_name, created_at
+         FROM caller_accounts
+        WHERE id = $1
+        LIMIT 1`,
+      [accountId]
+    );
+    if (!existing.rows[0]) throw new Error("CALLER identity account is unavailable.");
+    return existing.rows[0];
+  }
 
   const account = await client.query(
     `INSERT INTO caller_accounts (status, kyc_status, role)
@@ -23,6 +40,8 @@ async function getOrCreateAccount(client, identity) {
      RETURNING id, status, kyc_status, role, display_name, created_at`
   );
   const accountId = account.rows[0].id;
+  await client.query("SELECT set_config('app.caller_account_id', $1, true)", [accountId]);
+
   const walletLedger = await client.query(
     `INSERT INTO caller_ledger_accounts (account_code, account_name, account_class, currency)
      VALUES ($1, 'Customer wallet liability', 'liability', 'NGN')
@@ -37,7 +56,7 @@ async function getOrCreateAccount(client, identity) {
   await client.query(
     `INSERT INTO caller_auth_identities (account_id, issuer, subject)
      VALUES ($1, $2, $3)`,
-    [accountId, issuer, identity.userId]
+    [accountId, issuer, subject]
   );
 
   return account.rows[0];
