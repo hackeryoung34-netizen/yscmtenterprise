@@ -56,7 +56,7 @@ export const auth = betterAuth({
       const headers = ctx.headers;
       const rawIp = String(headers && (headers.get("x-real-ip") || headers.get("x-forwarded-for")) || "").split(",")[0].trim();
       let maskedIp = null;
-      if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\\.\\d{1,3}$/, ".xxx");
+      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp)) maskedIp = rawIp.replace(/\.\d{1,3}$/, ".xxx");
       else if (rawIp.includes(":")) maskedIp = rawIp.split(":").slice(0, 4).join(":") + "::";
       const userAgent = String(headers && headers.get("user-agent") || "").slice(0, 500) || null;
 
