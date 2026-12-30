@@ -615,7 +615,7 @@ async function academyCourses(req,res){
 module.exports=async function handler(req,res){
   const route=clean(req.query&&req.query.route,30);
   const action=clean(req.query&&req.query.action,30);
-  try{if((req.method==="POST"||req.method==="PATCH")&&!(route==="social"&&action==="auth"))await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
+  try{if((req.method==="POST"||req.method==="PATCH")&&!(route==="social"&&action==="auth")&&!(route==="student-assignment-files"&&req.method==="POST"))await readRawRequestBody(req);}catch{return send(res,400,{error:"Invalid or oversized request body."});}
   try{
     if(route==="social")return await social.handler(req,res,action);
     if(route==="admin-operations")return await adminOperations(req,res);
