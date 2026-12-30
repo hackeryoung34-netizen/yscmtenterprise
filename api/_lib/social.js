@@ -341,10 +341,25 @@ async function report(req,res) {
   if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."});}
   const user=await requireUser(req,res);if(!user)return;
   const targetType=clean(req.body&&req.body.target_type,20),targetId=clean(req.body&&req.body.target_id,36),reason=clean(req.body&&req.body.reason,500);
-  if(!["post","comment","profile"].includes(targetType)||!/^[0-9a-f-]{36}$/i.test(targetId)||reason.length<3)return send(res,400,{error:"Choose an item and provide a short report reason."});
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!["post","comment","profile"].includes(targetType)||!uuid.test(targetId)||reason.length<3)return send(res,400,{error:"Choose an item and provide a short report reason."});
   const db=sql();
-  await db`insert into public.social_reports(reporter_id,target_type,target_id,reason) values(${user.id}::uuid,${targetType},${targetId}::uuid,${reason})`;
-  return send(res,201,{reported:true});
+  try{
+    const recent=await db`select count(*)::int as total from public.social_reports where reporter_id=${user.id}::uuid and created_at>now()-interval '1 hour'`;
+    if(Number(recent[0]?.total||0)>=5)return send(res,429,{error:"You have reached the report limit. Please try again later."});
+    const existing=await db`select id from public.social_reports where reporter_id=${user.id}::uuid and target_type=${targetType} and target_id=${targetId}::uuid and status='open' limit 1`;
+    if(existing.length)return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
+    let target;
+    if(targetType==="post")target=await db`select id from public.social_posts where id=${targetId}::uuid limit 1`;
+    else if(targetType==="comment")target=await db`select id from public.social_comments where id=${targetId}::uuid limit 1`;
+    else target=await db`select user_id as id from public.social_profiles where user_id=${targetId}::uuid limit 1`;
+    if(!target.length)return send(res,404,{error:"The item you are trying to report could not be found."});
+    await db`insert into public.social_reports(reporter_id,target_type,target_id,reason) values(${user.id}::uuid,${targetType},${targetId}::uuid,${reason})`;
+    return send(res,201,{reported:true});
+  }catch(error){
+    if(error&&error.code==="23505")return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
+    throw error;
+  }
 }
 async function block(req,res) {
   const user=await requireUser(req,res);if(!user)return;
