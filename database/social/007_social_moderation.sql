@@ -34,3 +34,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS social_reports_one_open_per_reporter_target_id
 
 REVOKE ALL ON TABLE public.social_moderation_audit_logs FROM PUBLIC;
 GRANT SELECT, INSERT ON TABLE public.social_moderation_audit_logs TO yscmt_student_app;
+
+
+-- Atomic one-hour submission quota. The counter is server-side only.
+CREATE TABLE IF NOT EXISTS public.social_report_rate_limits (
+  reporter_id uuid PRIMARY KEY REFERENCES social_auth.user(id) ON DELETE CASCADE,
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  submission_count integer NOT NULL DEFAULT 0 CHECK (submission_count BETWEEN 0 AND 6),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+REVOKE ALL ON TABLE public.social_report_rate_limits FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.social_report_rate_limits TO yscmt_student_app;
