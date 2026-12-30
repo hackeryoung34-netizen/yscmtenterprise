@@ -264,6 +264,29 @@ for (const [label, ok] of socialMediaGuards) {
   }
 }
 
+const socialModerationPath = path.join(root, "api", "_lib", "social-moderation.js");
+const socialModerationSource = fs.existsSync(socialModerationPath) ? fs.readFileSync(socialModerationPath, "utf8") : "";
+const socialModerationMigrationPath = path.join(root, "database", "social", "007_social_moderation.sql");
+const socialModerationMigration = fs.existsSync(socialModerationMigrationPath) ? fs.readFileSync(socialModerationMigrationPath, "utf8") : "";
+const socialModerationGuards = [
+  ["Social report rate limits are serialized per reporter", socialApiSource.includes("pg_advisory_xact_lock(hashtextextended(") && socialApiSource.includes("created_at>now()-interval '1 hour'")],
+  ["Social report insertion is atomic with the rate-limit check", socialApiSource.includes("WITH reporter_lock AS MATERIALIZED") && socialApiSource.includes("INSERT INTO public.social_reports") && socialApiSource.includes("ON CONFLICT (reporter_id,target_type,target_id) WHERE status='open' DO NOTHING")],
+  ["Social report targets are checked before insertion", socialApiSource.includes("target_exists AS MATERIALIZED") && socialApiSource.includes("public.social_posts") && socialApiSource.includes("public.social_comments") && socialApiSource.includes("public.social_profiles")],
+  ["Social moderation route is registered", revenueSource.includes('if(route==="admin-social-moderation")return await socialModeration.handler(req,res,{centralAdminAuth,getRevenueSql,getStudentSql});')],
+  ["Social moderation requires Super Admin server-side", socialModerationSource.includes('auth.role !== "super_admin"')],
+  ["Social moderation validates report IDs, statuses and note length", socialModerationSource.includes("UUID.test(reportId)") && socialModerationSource.includes('["reviewed", "actioned", "dismissed"]') && socialModerationSource.includes("note.length > 1000")],
+  ["Social moderation updates and audits in one SQL statement", socialModerationSource.includes("WITH selected AS MATERIALIZED") && socialModerationSource.includes("UPDATE public.social_reports") && socialModerationSource.includes("INSERT INTO public.social_moderation_audit_logs")],
+  ["Social moderation migration adds review metadata and audit log", socialModerationMigration.includes("reviewed_by uuid") && socialModerationMigration.includes("CREATE TABLE IF NOT EXISTS public.social_moderation_audit_logs")],
+  ["Social moderation prevents duplicate open reports", socialModerationMigration.includes("social_reports_one_open_per_reporter_target_idx")],
+  ["Social moderation UI escapes dynamic report content", fs.readFileSync(path.join(root, "admin", "index.html"), "utf8").includes("function htmlSafe(value)") && fs.readFileSync(path.join(root, "admin", "index.html"), "utf8").includes("htmlSafe(item.target_preview") && fs.readFileSync(path.join(root, "admin", "index.html"), "utf8").includes("htmlSafe(item.reason)")],
+  ["Social moderation UI is wired to the Super Admin dashboard", fs.readFileSync(path.join(root, "admin", "index.html"), "utf8").includes("loadSocialReports()") && fs.readFileSync(path.join(root, "admin", "index.html"), "utf8").includes("data-social-status")],
+];
+for (const [label, ok] of socialModerationGuards) {
+  if (!ok) {
+    failed = true;
+    process.stderr.write("Missing YSCMT Social moderation safety check: " + label + "\\n");
+  }
+}
 const apiFunctionFiles = files.filter((file) => {
   const relative = path.relative(root, file).split(path.sep);
   return relative[0] === "api" && !relative.some((part) => part.startsWith("_"));
