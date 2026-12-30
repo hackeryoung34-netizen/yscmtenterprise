@@ -345,40 +345,57 @@ async function report(req,res) {
   if(!["post","comment","profile"].includes(targetType)||!uuid.test(targetId)||reason.length<3)return send(res,400,{error:"Choose an item and provide a short report reason."});
   const db=sql();
   try{
-    // Serialize report submissions per reporter inside this one database statement.
-    // The transaction-scoped advisory lock remains held through the count and insert.
+    // A single atomic UPSERT maintains a per-reporter one-hour quota.
+    // ON CONFLICT serializes concurrent updates to the same counter row.
     const result=await db`
-      WITH reporter_lock AS MATERIALIZED (
-        SELECT pg_advisory_xact_lock(hashtextextended(${user.id}::text,0)) AS locked
-      ),
-      recent AS MATERIALIZED (
-        SELECT count(*)::int AS total
-        FROM public.social_reports CROSS JOIN reporter_lock
-        WHERE reporter_id=${user.id}::uuid AND created_at>now()-interval '1 hour'
-      ),
-      target_exists AS MATERIALIZED (
+      WITH target_exists AS MATERIALIZED (
         SELECT EXISTS(
           SELECT 1 FROM public.social_posts WHERE ${targetType}='post' AND id=${targetId}::uuid
           UNION ALL
           SELECT 1 FROM public.social_comments WHERE ${targetType}='comment' AND id=${targetId}::uuid
           UNION ALL
           SELECT 1 FROM public.social_profiles WHERE ${targetType}='profile' AND user_id=${targetId}::uuid
-        ) AS found FROM reporter_lock
+        ) AS found
+      ),
+      existing_open AS MATERIALIZED (
+        SELECT EXISTS(
+          SELECT 1 FROM public.social_reports
+          WHERE reporter_id=${user.id}::uuid AND target_type=${targetType}
+            AND target_id=${targetId}::uuid AND status='open'
+        ) AS found
+      ),
+      rate_limit AS (
+        INSERT INTO public.social_report_rate_limits
+          (reporter_id,window_started_at,submission_count,updated_at)
+        SELECT ${user.id}::uuid,now(),1,now()
+        FROM target_exists CROSS JOIN existing_open
+        WHERE target_exists.found AND NOT existing_open.found
+        ON CONFLICT (reporter_id) DO UPDATE SET
+          window_started_at=CASE
+            WHEN public.social_report_rate_limits.window_started_at<=now()-interval '1 hour'
+            THEN now() ELSE public.social_report_rate_limits.window_started_at END,
+          submission_count=CASE
+            WHEN public.social_report_rate_limits.window_started_at<=now()-interval '1 hour'
+            THEN 1 ELSE LEAST(public.social_report_rate_limits.submission_count+1,6) END,
+          updated_at=now()
+        RETURNING submission_count
       ),
       inserted AS (
         INSERT INTO public.social_reports(reporter_id,target_type,target_id,reason)
         SELECT ${user.id}::uuid,${targetType},${targetId}::uuid,${reason}
-        FROM recent CROSS JOIN target_exists
-        WHERE recent.total<5 AND target_exists.found
+        FROM rate_limit WHERE submission_count<=5
         ON CONFLICT (reporter_id,target_type,target_id) WHERE status='open' DO NOTHING
         RETURNING id
       )
-      SELECT recent.total,target_exists.found,inserted.id::text AS report_id
-      FROM recent CROSS JOIN target_exists LEFT JOIN inserted ON true`;
+      SELECT target_exists.found AS target_found, existing_open.found AS duplicate,
+        rate_limit.submission_count, inserted.id::text AS report_id
+      FROM target_exists CROSS JOIN existing_open
+      LEFT JOIN rate_limit ON true LEFT JOIN inserted ON true`;
     const outcome=result[0];
-    if(Number(outcome?.total||0)>=5)return send(res,429,{error:"You have reached the report limit. Please try again later."});
-    if(!outcome?.found)return send(res,404,{error:"The item you are trying to report could not be found."});
-    if(!outcome.report_id)return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
+    if(!outcome?.target_found)return send(res,404,{error:"The item you are trying to report could not be found."});
+    if(outcome?.duplicate)return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
+    if(Number(outcome?.submission_count||0)>5)return send(res,429,{error:"You have reached the report limit. Please try again later."});
+    if(!outcome?.report_id)return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
     return send(res,201,{reported:true});
   }catch(error){
     if(error&&error.code==="23505")return send(res,409,{error:"You have already reported this item. Your existing report is being reviewed."});
