@@ -13,6 +13,7 @@ const { getStudentSql } = require("./_lib/student-db");
 const studentLearning = require("./_lib/student-learning");
 const studentAssignmentFiles = require("./_lib/student-assignment-files");
 const social = require("./_lib/social");
+const socialModeration = require("./_lib/social-moderation");
 
 function send(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -641,6 +642,7 @@ module.exports=async function handler(req,res){
     if(route==="admin-health")return await adminHealth(req,res);
     if(route==="admin-reports")return await centralAdminReports(req,res,getRevenueSql());
     if(route==="admin-activity")return await centralAdminActivity(req,res,getRevenueSql());
+    if(route==="admin-social-moderation")return await socialModeration.handler(req,res,{centralAdminAuth,getRevenueSql,getStudentSql});
     if(route==="admin-session")return await adminSession(req,res,getRevenueSql());
     if(route==="admin-roles")return await centralAdminRoles(req,res,getRevenueSql());
     if(route==="student-me")return await studentMe(req,res);
