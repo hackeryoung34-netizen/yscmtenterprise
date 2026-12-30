@@ -79,6 +79,17 @@ a{text-decoration:none;color:inherit}
 @media(max-width:900px) and (min-width:651px){.yscmt-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
 @media(max-width:650px){.yscmt-gallery{padding:30px 0}.yscmt-gallery-grid{grid-template-columns:1fr;gap:16px}.yscmt-gallery-card img{max-height:420px;aspect-ratio:16/10;object-fit:cover}}
 
+/* YSCMT Enterprise Founder & CEO profile */
+.founder-profile{padding:54px 0;background:#fff}
+.founder-profile-inner{width:min(1040px,92%);margin:auto;display:grid;grid-template-columns:minmax(230px,360px) minmax(0,1fr);align-items:center;gap:clamp(26px,5vw,64px);background:linear-gradient(135deg,#f3f8fc,#fff);border:1px solid #dce7f0;border-radius:20px;padding:clamp(20px,4vw,42px);box-shadow:0 16px 42px #08213b12}
+.founder-profile-photo{width:100%;max-width:340px;justify-self:center;aspect-ratio:4/5;object-fit:cover;object-position:center 23%;display:block;border-radius:16px;border:5px solid #fff;box-shadow:0 12px 32px #08213b24}
+.founder-profile-kicker{color:#078db7;font-size:12px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase}
+.founder-profile h2{color:#08213b;font-size:clamp(27px,3.4vw,40px);line-height:1.15;margin:9px 0 5px}
+.founder-profile-role{color:#a36b0b;font-size:14px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
+.founder-profile-copy{color:#637487;font-size:16px;line-height:1.8;margin:17px 0}
+.founder-profile-tagline{display:inline-block;color:#087fa8;font-weight:800;letter-spacing:1.8px;border-top:2px solid #f0b84b;padding-top:10px}
+@media(max-width:700px){.founder-profile{padding:32px 0}.founder-profile-inner{grid-template-columns:1fr;gap:20px;padding:20px;border-radius:14px}.founder-profile-photo{width:min(100%,270px);max-width:270px;aspect-ratio:4/5}.founder-profile-copy{font-size:14px;margin:12px 0}.founder-profile h2{font-size:29px}}
+ 
 /* YSCMT Enterprise corporate homepage banner */
 .corporate-banner{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#061c42 0%,#0b3f82 48%,#087db6 100%);color:#fff;border-bottom:5px solid #f2b632}
 .corporate-banner:before,.corporate-banner:after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none}
@@ -1029,6 +1040,19 @@ html.yscmt-chat-fullscreen #yscmt-chat-launch {
    <button class="dot" type="button" aria-label="Show slide 2 of 3" aria-pressed="false"></button>
    <button class="dot" type="button" aria-label="Show slide 3 of 3" aria-pressed="false"></button>
    <button class="play" type="button" aria-label="Pause automatic slides" aria-pressed="true">Pause</button>
+  </div>
+ </div>
+</section>
+
+<section class="founder-profile" aria-labelledby="founder-profile-title">
+ <div class="founder-profile-inner">
+  <img class="founder-profile-photo" src="/images/founder-yusufa-sani-saleh.jpg" alt="Yusufa Sani Saleh, Founder and CEO of YSCMT Enterprise" loading="lazy" decoding="async" width="400" height="622">
+  <div class="founder-profile-content">
+   <div class="founder-profile-kicker">Leadership • Vision • Innovation</div>
+   <h2 id="founder-profile-title">Yusufa Sani Saleh</h2>
+   <div class="founder-profile-role">Founder &amp; CEO, YSCMT Enterprise</div>
+   <p class="founder-profile-copy">Building a smarter digital future through practical technology, useful software solutions and continuous innovation.</p>
+   <div class="founder-profile-tagline">Learn. Build. Innovate.</div>
   </div>
  </div>
 </section>
