@@ -33,6 +33,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS social_reports_one_open_per_reporter_target_id
   WHERE status = 'open';
 
 REVOKE ALL ON TABLE public.social_moderation_audit_logs FROM PUBLIC;
+REVOKE ALL ON TABLE public.social_moderation_audit_logs FROM yscmt_student_app;
 GRANT SELECT, INSERT ON TABLE public.social_moderation_audit_logs TO yscmt_student_app;
 
 
@@ -45,4 +46,5 @@ CREATE TABLE IF NOT EXISTS public.social_report_rate_limits (
 );
 
 REVOKE ALL ON TABLE public.social_report_rate_limits FROM PUBLIC;
+REVOKE ALL ON TABLE public.social_report_rate_limits FROM yscmt_student_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.social_report_rate_limits TO yscmt_student_app;
